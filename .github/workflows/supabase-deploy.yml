@@ -72,11 +72,41 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
+          set -o pipefail
           echo "Migrations in this repo:"
           ls supabase/migrations/*.sql
-          supabase db push --remote="$PROJECT_REF" --yes
+          supabase db push --remote="$PROJECT_REF" --yes 2>&1 | tee "$RUNNER_TEMP/push.log"
           echo "Migrations now applied on the live database:"
           supabase migration list --remote="$PROJECT_REF"
+
+      - name: Summarise what was applied
+        run: |
+          applied=$(grep -oE 'Applying migration [0-9]+_[^[:space:]]+\.sql' "$RUNNER_TEMP/push.log" | awk '{print $3}' || true)
+          {
+            echo "## Supabase migrations"
+            echo
+            if [ -n "$applied" ]; then
+              echo "Applied to the live database in this run:"
+              echo
+              echo "$applied" | awk '{ print "- `" $0 "`" }'
+            else
+              echo "No new migrations: everything in \`supabase/migrations/\` was already applied to the live database."
+            fi
+            echo
+            echo "<details><summary>All migrations in this repo</summary>"
+            echo
+            ls -1 supabase/migrations/*.sql | awk -F/ '{ print "- `" $NF "`" }'
+            echo
+            echo "</details>"
+            echo
+            echo "<details><summary>db push output</summary>"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/push.log"
+            echo '```'
+            echo
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   functions:
     runs-on: ubuntu-latest
@@ -107,3 +137,19 @@ jobs:
           # checks its own ?token= against public.mpesa_config and refuses anything else.
           # verify_jwt = false is also set in supabase/config.toml; this flag overrides it either way.
           supabase functions deploy mpesa-callback --remote="$PROJECT_REF" --use-api --yes --no-verify-jwt
+
+      - name: Summarise what was deployed
+        run: |
+          {
+            echo "## Supabase Edge Functions"
+            echo
+            echo "Deployed to project \`$PROJECT_REF\` in this run:"
+            echo
+            for dir in supabase/functions/*/; do
+              name=$(basename "$dir")
+              note=""
+              # Safaricom cannot send a login, so this one runs with JWT verification off.
+              [ "$name" = "mpesa-callback" ] && note=" — JWT verification off (it checks its own ?token=)"
+              echo "- \`$name\`$note"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
