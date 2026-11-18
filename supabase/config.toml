@@ -1,7 +1,18 @@
 # Supabase CLI settings for this project ("shamba-sokoni").
-# Used by .github/workflows/supabase-migrate.yml to apply migrations, and locally by
-# `npx supabase link` / `npx supabase db push`. Only the CLI reads this file; the live app does not.
+# Used by .github/workflows/supabase-deploy.yml to apply migrations and deploy the Edge
+# Functions, and locally by `npx supabase link` / `npx supabase db push`.
+# Only the CLI reads this file; the live app does not.
 project_id = "shamba-sokoni"
 
 [db.migrations]
 enabled = true
+
+# Safaricom calls the callback after a payment prompt; it cannot send a login, so the
+# platform must not require a JWT there. The function checks its own ?token= instead.
+[functions.mpesa-callback]
+verify_jwt = false
+
+# mpesa-stk is called by the app with the user's session, so it keeps the default
+# verify_jwt = true and also checks the caller's role itself.
+[functions.mpesa-stk]
+verify_jwt = true

@@ -76,9 +76,9 @@ Loise and Sales: the first sign-in with a starter password asks for a new passwo
 
 A second workflow (`.github/workflows/keepalive.yml`) runs every 3 hours: it runs a query in the database and checks the sign-in service so the free Supabase project stays awake, and if the project has been paused anyway it restarts it automatically.
 
-### Database changes apply themselves
+### Database and Edge Functions deploy themselves
 
-SQL in `supabase/migrations/` is applied to the live database automatically. When a migration file is pushed to `main`, the **Update Supabase database** workflow (`.github/workflows/supabase-migrate.yml`) runs `supabase db push` against project `shamba-sokoni`, and nothing has to be pasted into the Supabase dashboard.
+SQL in `supabase/migrations/` is applied to the live database and the Functions in `supabase/functions/` are redeployed automatically. When either is pushed to `main`, the **Deploy Supabase changes** workflow (`.github/workflows/supabase-deploy.yml`) runs `supabase db push` and `supabase functions deploy` against project `shamba-sokoni`, so nothing has to be pasted into the Supabase dashboard or deployed by hand.
 
 To change the database, add `supabase/migrations/<YYYYMMDDHHMMSS>_<short_name>.sql` (same naming style as the existing files) and push it to `main`. Files that already ran are skipped, so only new ones are applied. A red run means the SQL failed: nothing after it is applied, so fix the file and push again. Run `npx supabase db push --remote --dry-run` first to see what would change without applying it.
 
@@ -87,9 +87,11 @@ It needs two repository secrets (**Settings → Secrets and variables → Action
 1. `SUPABASE_ACCESS_TOKEN` — the same personal access token the keepalive workflow uses (Supabase → avatar → **Account preferences → Access Tokens**).
 2. `SUPABASE_DB_PASSWORD` — Supabase → **Project Settings → Database → Database password**.
 
-The migrations already in this repo were applied by hand before this workflow existed. If the live database already has them, run the workflow once from **Actions → Update Supabase database → Run workflow** with **baseline** ticked: it records them as applied without running them again. Tick baseline only that once. If the tables do not exist yet on the live database, do not tick it — just run the workflow normally.
+The migrations already in this repo were applied by hand before this workflow existed. If the live database already has them, run the workflow once from **Actions → Deploy Supabase changes → Run workflow** with **baseline** ticked: it records them as applied without running them again. Tick baseline only that once. If the tables do not exist yet on the live database, do not tick it — just run the workflow normally.
 
-The workflow only applies SQL. It does not redeploy the Edge Functions in `supabase/functions/`, which are deployed separately.
+Every push also redeploys both Edge Functions (`mpesa-stk` and `mpesa-callback`) with `supabase functions deploy`, so code changes in `supabase/functions/` go live without any manual step. Their JWT settings live in `supabase/config.toml`: `mpesa-callback` keeps verification **off** (`verify_jwt = false`) because Safaricom cannot send a login — it checks its own `?token=` against `public.mpesa_config` — while `mpesa-stk` keeps the default check on. Do not turn verification on for the callback: M-Pesa payment confirmations would be rejected with a 401 and payments would never be marked paid.
+
+Deploying the Functions does not change their secrets (`MPESA_*` and the rest, set under Supabase → **Edge Functions → Secrets**); those are kept as they are.
 
 ### Database keeps pausing (automatic restart setup)
 

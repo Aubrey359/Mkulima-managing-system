@@ -1,19 +1,23 @@
-name: Update Supabase database
+name: Deploy Supabase changes
 
-# Applies the SQL in supabase/migrations/ to the live project (shamba-sokoni) whenever a
-# migration is pushed to main, so no one has to paste SQL into the Supabase dashboard by hand.
-# Needs two repository secrets (Settings -> Secrets and variables -> Actions):
+# Applies the SQL in supabase/migrations/ and deploys the Edge Functions in supabase/functions/
+# to the live project (shamba-sokoni) whenever either is pushed to main, so no one has to paste
+# SQL into the Supabase dashboard or run `supabase functions deploy` by hand.
+# Needs a repository secret (Settings -> Secrets and variables -> Actions):
 #   SUPABASE_ACCESS_TOKEN  Supabase -> Account preferences -> Access Tokens
+# The migration job also needs:
 #   SUPABASE_DB_PASSWORD   Supabase -> Project Settings -> Database -> Database password
-# The first time, run it manually with "baseline" ticked if the live database already has the
-# migrations in this repo (they were applied by hand). See README "Database changes apply themselves".
+# The first time, run the migration job manually with "baseline" ticked if the live database
+# already has the migrations in this repo (they were applied by hand).
+# See README "Database and Edge Functions deploy themselves".
 on:
   push:
     branches: [main]
     paths:
       - 'supabase/migrations/**'
+      - 'supabase/functions/**'
       - 'supabase/config.toml'
-      - '.github/workflows/supabase-migrate.yml'
+      - '.github/workflows/supabase-deploy.yml'
   workflow_dispatch:
     inputs:
       baseline:
@@ -21,9 +25,9 @@ on:
         type: boolean
         default: false
 
-# Never run two migrations at the same time (e.g. a quick pair of pushes).
+# Never run two deployments at the same time (e.g. a quick pair of pushes).
 concurrency:
-  group: supabase-migrations
+  group: supabase-deploy
   cancel-in-progress: false
 
 env:
@@ -73,3 +77,33 @@ jobs:
           supabase db push --remote="$PROJECT_REF" --yes
           echo "Migrations now applied on the live database:"
           supabase migration list --remote="$PROJECT_REF"
+
+  functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Check the access token is set
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Missing repository secret: SUPABASE_ACCESS_TOKEN - add it under Settings -> Secrets and variables -> Actions (see README)."
+            exit 1
+          fi
+
+      - name: Deploy the Edge Functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          # mpesa-stk is called by the app with the user's session, so the platform keeps checking the JWT.
+          supabase functions deploy mpesa-stk --remote="$PROJECT_REF" --use-api --yes
+          # Safaricom cannot send a login, so mpesa-callback runs without JWT verification; it
+          # checks its own ?token= against public.mpesa_config and refuses anything else.
+          # verify_jwt = false is also set in supabase/config.toml; this flag overrides it either way.
+          supabase functions deploy mpesa-callback --remote="$PROJECT_REF" --use-api --yes --no-verify-jwt
