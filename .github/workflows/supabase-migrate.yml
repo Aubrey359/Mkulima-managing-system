@@ -1,0 +1,75 @@
+name: Update Supabase database
+
+# Applies the SQL in supabase/migrations/ to the live project (shamba-sokoni) whenever a
+# migration is pushed to main, so no one has to paste SQL into the Supabase dashboard by hand.
+# Needs two repository secrets (Settings -> Secrets and variables -> Actions):
+#   SUPABASE_ACCESS_TOKEN  Supabase -> Account preferences -> Access Tokens
+#   SUPABASE_DB_PASSWORD   Supabase -> Project Settings -> Database -> Database password
+# The first time, run it manually with "baseline" ticked if the live database already has the
+# migrations in this repo (they were applied by hand). See README "Database changes apply themselves".
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/supabase-migrate.yml'
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: 'One-time only: record the migrations already in this repo as applied without running them'
+        type: boolean
+        default: false
+
+# Never run two migrations at the same time (e.g. a quick pair of pushes).
+concurrency:
+  group: supabase-migrations
+  cancel-in-progress: false
+
+env:
+  PROJECT_REF: ydorittbbchiywpgjvel
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Check the secrets are set
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$TOKEN" ] || missing="$missing SUPABASE_ACCESS_TOKEN"
+          [ -n "$DB_PASSWORD" ] || missing="$missing SUPABASE_DB_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing - add them under Settings -> Secrets and variables -> Actions (see README)."
+            exit 1
+          fi
+
+      - name: Record existing migrations as applied (baseline, one-time)
+        if: ${{ inputs.baseline }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          versions=$(ls supabase/migrations/*.sql | sed -E 's#.*/##' | cut -d_ -f1 | tr '\n' ' ')
+          echo "Recording as already applied: $versions"
+          supabase migration repair --status applied --remote="$PROJECT_REF" --yes $versions
+
+      - name: Apply new migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          echo "Migrations in this repo:"
+          ls supabase/migrations/*.sql
+          supabase db push --remote="$PROJECT_REF" --yes
+          echo "Migrations now applied on the live database:"
+          supabase migration list --remote="$PROJECT_REF"

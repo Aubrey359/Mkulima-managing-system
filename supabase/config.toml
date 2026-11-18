@@ -1,0 +1,7 @@
+# Supabase CLI settings for this project ("shamba-sokoni").
+# Used by .github/workflows/supabase-migrate.yml to apply migrations, and locally by
+# `npx supabase link` / `npx supabase db push`. Only the CLI reads this file; the live app does not.
+project_id = "shamba-sokoni"
+
+[db.migrations]
+enabled = true

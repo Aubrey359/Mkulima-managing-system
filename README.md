@@ -76,6 +76,21 @@ Loise and Sales: the first sign-in with a starter password asks for a new passwo
 
 A second workflow (`.github/workflows/keepalive.yml`) runs every 3 hours: it runs a query in the database and checks the sign-in service so the free Supabase project stays awake, and if the project has been paused anyway it restarts it automatically.
 
+### Database changes apply themselves
+
+SQL in `supabase/migrations/` is applied to the live database automatically. When a migration file is pushed to `main`, the **Update Supabase database** workflow (`.github/workflows/supabase-migrate.yml`) runs `supabase db push` against project `shamba-sokoni`, and nothing has to be pasted into the Supabase dashboard.
+
+To change the database, add `supabase/migrations/<YYYYMMDDHHMMSS>_<short_name>.sql` (same naming style as the existing files) and push it to `main`. Files that already ran are skipped, so only new ones are applied. A red run means the SQL failed: nothing after it is applied, so fix the file and push again. Run `npx supabase db push --remote --dry-run` first to see what would change without applying it.
+
+It needs two repository secrets (**Settings → Secrets and variables → Actions**):
+
+1. `SUPABASE_ACCESS_TOKEN` — the same personal access token the keepalive workflow uses (Supabase → avatar → **Account preferences → Access Tokens**).
+2. `SUPABASE_DB_PASSWORD` — Supabase → **Project Settings → Database → Database password**.
+
+The migrations already in this repo were applied by hand before this workflow existed. If the live database already has them, run the workflow once from **Actions → Update Supabase database → Run workflow** with **baseline** ticked: it records them as applied without running them again. Tick baseline only that once. If the tables do not exist yet on the live database, do not tick it — just run the workflow normally.
+
+The workflow only applies SQL. It does not redeploy the Edge Functions in `supabase/functions/`, which are deployed separately.
+
 ### Database keeps pausing (automatic restart setup)
 
 Free Supabase projects can still be paused. To let GitHub restart it by itself:
