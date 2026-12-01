@@ -7,6 +7,12 @@ function oHandToggle() {
   var l = document.getElementById('o_hand').value === 'later';
   document.getElementById('o_dwrap').style.display = l ? '' : 'none';
   document.getElementById('o_awrap').style.display = l ? '' : 'none';
+  document.getElementById('o_fwrap').style.display = l ? '' : 'none';
+  if (!l) {
+    var f = document.getElementById('o_deliv');
+    if (f) f.value = '0';
+  }
+  oCalc();
 }
 function delivTag(o) {
   if (!o.deliver) return '';

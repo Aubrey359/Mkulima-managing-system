@@ -100,7 +100,7 @@ function orderForm() {
     today() +
     '"></div><div id="o_awrap" style="display:none"><label>Delivery address</label><input id="o_daddr" list="o_daddr_dl" placeholder="Where to?">' +
     afDatalist('loc', 'o_daddr_dl') +
-    '</div></div>' +
+    '</div><div id="o_fwrap" style="display:none"><label>Delivery fee (KES)</label><input type="number" id="o_deliv" value="0" oninput="oCalc()"></div></div>' +
     '<div class="tw"><table><tr><th style="width:32%">Item</th><th>' +
     t('price') +
     '</th><th>Stock</th><th>' +
@@ -281,7 +281,10 @@ function oCalc() {
   document.getElementById('o_sub').value = sub;
   var disc = num(document.getElementById('o_disc').value);
   var vat = document.getElementById('o_vat').checked ? Math.round((sub - disc) * 0.16 * 100) / 100 : 0;
-  var tot = sub - disc + vat;
+  var deliv = 0;
+  var df = document.getElementById('o_deliv');
+  if (df) deliv = num(df.value);
+  var tot = sub - disc + vat + deliv;
   document.getElementById('o_total').value = tot;
   oBal();
 }
@@ -362,7 +365,10 @@ function saveOrder() {
   var sub = num(document.getElementById('o_sub').value),
     disc = num(document.getElementById('o_disc').value);
   var vat = document.getElementById('o_vat').checked ? Math.round((sub - disc) * 0.16 * 100) / 100 : 0;
-  var total = sub - disc + vat,
+  var delivFee = 0;
+  var df = document.getElementById('o_deliv');
+  if (df && document.getElementById('o_hand') && document.getElementById('o_hand').value === 'later') delivFee = num(df.value);
+  var total = sub - disc + vat + delivFee,
     paid = num(document.getElementById('o_paid').value);
   var pay = document.getElementById('o_pay').value;
   if (paid < total) pay = t('credit');
@@ -389,6 +395,7 @@ function saveOrder() {
     sub: sub,
     disc: disc,
     vat: vat,
+    delivFee: delivFee,
     total: total,
     paid: paid,
     balance: total - paid,
@@ -419,6 +426,7 @@ function saveOrder() {
     o.deliver = {
       date: document.getElementById('o_ddate').value || today(),
       addr: document.getElementById('o_daddr').value,
+      fee: delivFee,
       done: false
     };
     afTrack('loc', o.deliver.addr);
@@ -461,7 +469,7 @@ function orderBook() {
     '<label style="display:flex;align-items:center;gap:5px;margin:0;font-weight:600;color:var(--muted)"><input type="checkbox" id="ob_fu" style="width:auto" onchange="applyOrderFilters()"> <svg class="ic"><use href="#i-flag"/></svg> ' +
     t('needfu') +
     '</label>' +
-    "<button class=\"btn blue sm\" onclick=\"exportRows('OrderBook',filteredOrders().map(function(o){return{No:o.no,Date:o.date,Customer:custName(o.custId),Phone:(DB.cust.find(function(c){return c.id===o.custId})||{}).phone||'',TendedBy:empName(o.empId),Communication:o.comm,Items:o.items.map(function(x){return x.name+' x'+x.qty}).join('; '),Subtotal:o.sub,Discount:o.disc,VAT:o.vat,Total:o.total,Paid:o.paid,Balance:o.balance,Method:o.pay}}))\">" +
+    "<button class=\"btn blue sm\" onclick=\"exportRows('OrderBook',filteredOrders().map(function(o){return{No:o.no,Date:o.date,Customer:custName(o.custId),Phone:(DB.cust.find(function(c){return c.id===o.custId})||{}).phone||'',TendedBy:empName(o.empId),Communication:o.comm,Items:o.items.map(function(x){return x.name+' x'+x.qty}).join('; '),Subtotal:o.sub,Discount:o.disc,VAT:o.vat,DeliveryFee:(o.delivFee|| (o.deliver&&o.deliver.fee)||0),Total:o.total,Paid:o.paid,Balance:o.balance,Method:o.pay}}))\">" +
     t('export') +
     '</button>' +
     '<button class="btn sm" onclick="printOrderBook()"><svg class="ic"><use href="#i-printer"/></svg> ' +

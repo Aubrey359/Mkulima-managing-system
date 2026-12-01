@@ -1099,6 +1099,9 @@ label {
   #pwMark {
     display: none;
   }
+  .wm {
+    display: none;
+  }
   @media print {
     #pwMark {
       display: block !important;
@@ -1115,6 +1118,23 @@ label {
     #pwMark img {
       width: 100%;
       display: block;
+    }
+    .wm {
+      display: block !important;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-32deg);
+      font-size: 96px;
+      font-weight: 900;
+      letter-spacing: 6px;
+      border: 8px solid currentColor;
+      padding: 6px 24px;
+      border-radius: 12px;
+      pointer-events: none;
+      z-index: 0;
+      white-space: nowrap;
+      opacity: 0.12;
     }
     #printArea > *:not(#pwMark) {
       position: relative;
