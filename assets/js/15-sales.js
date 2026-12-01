@@ -96,11 +96,11 @@ function orderForm() {
     '<div><label>M-Pesa code</label><input id="o_mref" class="upcase" placeholder="e.g. SJK4ABC123"></div>' +
     '<div class="mpReq" style="display:none"><label>&nbsp;</label><button class="btn" type="button" onclick="oMpesaRequest()"><svg class="ic"><use href="#i-phone"/></svg> Request M-Pesa payment</button></div>' +
     '<div><label>&nbsp;</label><div id="o_mok" style="font-size:13px;color:var(--green2);font-weight:600;padding-top:10px"></div></div></div>' +
-    '<div class="frow"><div><label>Handover</label><select id="o_hand" onchange="oHandToggle()"><option value="now">Taken now (pick-up)</option><option value="later">Deliver later</option></select></div><div id="o_dwrap" style="display:none"><label>Delivery date</label><input type="date" id="o_ddate" value="' +
+    '<div class="frow"><div><label><svg class="ic"><use href="#i-truck"/></svg> Handover (pick-up or delivery)</label><select id="o_hand" onchange="oHandToggle()" style="font-weight:700"><option value="now">Taken now (pick-up)</option><option value="later">Deliver later</option></select><div style="font-size:11px;color:var(--muted);margin-top:4px">Choose \"Deliver later\" to enter the delivery destination and delivery price.</div></div><div id="o_dwrap" style="display:none"><label>Delivery date</label><input type="date" id="o_ddate" value="' +
     today() +
-    '"></div><div id="o_awrap" style="display:none"><label>Delivery address</label><input id="o_daddr" list="o_daddr_dl" placeholder="Where to?">' +
+    '"></div><div id="o_awrap" style="display:none"><label>Delivery destination (address)</label><input id="o_daddr" list="o_daddr_dl" placeholder="Where to deliver?">' +
     afDatalist('loc', 'o_daddr_dl') +
-    '</div><div id="o_fwrap" style="display:none"><label>Delivery fee (KES)</label><input type="number" id="o_deliv" value="0" oninput="oCalc()"></div></div>' +
+    '</div><div id="o_fwrap" style="display:none"><label>Delivery price (fee, KES)</label><input type="number" id="o_deliv" value="0" oninput="oCalc()"></div></div>' +
     '<div class="tw"><table><tr><th style="width:32%">Item</th><th>' +
     t('price') +
     '</th><th>Stock</th><th>' +
