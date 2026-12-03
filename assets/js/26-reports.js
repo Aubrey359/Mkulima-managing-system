@@ -174,7 +174,7 @@ function genRep(type) {
       tbl(
         ['Item', 'Cat', 'Qty', 'Unit', t('price'), 'Value'],
         DB.inv.map(function (i) {
-          return [esc(i.name), i.cat, i.qty, i.unit, fmt(i.price), fmt(i.qty * i.price)];
+          return [esc(invLabel(i)), i.cat, i.qty, i.unit, fmt(i.price), fmt(i.qty * i.price)];
         })
       ) +
       '<h3 class="right">' +

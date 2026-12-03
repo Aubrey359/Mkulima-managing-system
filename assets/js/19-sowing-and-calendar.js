@@ -21,7 +21,7 @@ function rSow() {
         return i.cat === 'Seeds' || i.cat === 'Seedlings';
       })
       .map(function (i) {
-        return '<option value="' + i.id + '">' + esc(i.name) + '</option>';
+        return '<option value="' + i.id + '">' + esc(invLabel(i)) + '</option>';
       })
       .join('') +
     '</select></div>' +
@@ -65,7 +65,7 @@ function saveSow() {
     v = DB.inv.find(function (x) {
       return x.id === vid;
     });
-  var variety = v ? v.name : document.getElementById('s_var2').value;
+  var variety = v ? invLabel(v) : document.getElementById('s_var2').value;
   if (!variety) {
     alert(t('variety') + '?');
     return;

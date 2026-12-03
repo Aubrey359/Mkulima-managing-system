@@ -745,3 +745,79 @@ function lastPrice(custId, itemName) {
   });
   return h.length ? h[h.length - 1].price : null;
 }
+
+/* ---------- Inventory items: a crop can hold many varieties (e.g. Cabbage — Gloria F1) ---------- */
+function invLabel(i) {
+  if (!i) return '';
+  return i.variety ? i.name + ' — ' + i.variety : i.name;
+}
+function invByName(n) {
+  n = String(n || '').trim().toLowerCase();
+  if (!n) return null;
+  return (
+    DB.inv.find(function (i) {
+      return invLabel(i).toLowerCase() === n;
+    }) ||
+    DB.inv.find(function (i) {
+      return i.name.toLowerCase() === n;
+    }) ||
+    null
+  );
+}
+/* ---------- Product search picker (used by sales and bookings) ---------- */
+var PP = { cb: null, list: [] };
+function ppOptions(q) {
+  q = (q || '').trim().toLowerCase();
+  var out = [];
+  DB.cat.forEach(function (c) {
+    var l = catLabel(c);
+    if (q && l.toLowerCase().indexOf(q) < 0) return;
+    out.push({ v: 'c:' + c.id, l: l, p: c.price, s: 'catalogue' });
+  });
+  DB.inv.forEach(function (i) {
+    var l = invLabel(i);
+    if (q && l.toLowerCase().indexOf(q) < 0) return;
+    out.push({ v: i.id, l: l, p: i.price, s: num(i.qty) + ' ' + i.unit + ' in stock' });
+  });
+  return out;
+}
+function pickProduct(cb) {
+  PP.cb = cb;
+  PP.list = [];
+  openModal(
+    '<h3><svg class="ic"><use href="#i-search"/></svg> Find product / item</h3>' +
+      '<input id="pp_q" placeholder="Type a crop, variety or item name…" oninput="ppList()" autocomplete="off">' +
+      '<div id="pp_res" style="max-height:52vh;overflow:auto;margin-top:8px"></div>'
+  );
+  ppList();
+  var el = document.getElementById('pp_q');
+  if (el) el.focus();
+}
+function ppList() {
+  var box = document.getElementById('pp_res');
+  if (!box) return;
+  var q = (document.getElementById('pp_q') || {}).value || '';
+  PP.list = ppOptions(q);
+  box.innerHTML = PP.list.length
+    ? PP.list.map(function (o, n) {
+        return (
+          '<div class="ppRow" onclick="ppChoose(' +
+          n +
+          ')"><b>' +
+          esc(o.l) +
+          '</b><br><small>' +
+          fmtP(o.p) +
+          ' · ' +
+          esc(o.s) +
+          '</small></div>'
+        );
+      }).join('')
+    : '<div class="empty">' + t('nothing') + '</div>';
+}
+function ppChoose(n) {
+  var o = (PP.list || [])[n];
+  if (!o) return;
+  var cb = PP.cb;
+  closeModal();
+  if (cb) cb(o.v);
+}

@@ -321,6 +321,28 @@ function syncStop() {
   clearInterval(SYNC.timer);
   clearTimeout(SYNC.soon);
 }
+/* Entry forms (Add Sale, Add Booking) remember how they looked when drawn.
+ A background sync must never redraw over a form the person is part way through. */
+var FORM_SNAP = null;
+function formSnap() {
+  var f = document.querySelector('#content [data-draft]');
+  if (!f) return null;
+  var out = [];
+  f.querySelectorAll('input,select,textarea').forEach(function (el) {
+    out.push(el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? '1' : '0') : el.value);
+  });
+  f.querySelectorAll('#o_items tr, #b_items tr').forEach(function () {
+    out.push('row');
+  });
+  return out.join('\u0001');
+}
+function formSnapTake() {
+  FORM_SNAP = formSnap();
+}
+function formDirty() {
+  var s = formSnap();
+  return s !== null && FORM_SNAP !== null && s !== FORM_SNAP;
+}
 // Redraw the page with downloaded changes, unless someone is typing or a form is open
 function syncRefreshView() {
   try {
@@ -329,7 +351,7 @@ function syncRefreshView() {
   var a = document.activeElement,
     typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName),
     modal = document.getElementById('modalWrap').style.display === 'flex';
-  if (typing || modal) {
+  if (typing || modal || formDirty()) {
     SYNC.needView = true;
     return;
   }
@@ -374,6 +396,12 @@ document.addEventListener('focusout', function () {
     setTimeout(function () {
       if (SYNC.needView) syncRefreshView();
     }, 300);
+});
+// A page refresh or close must not silently throw away a half-filled sale or booking
+window.addEventListener('beforeunload', function (e) {
+  if (typeof formDirty !== 'function' || !formDirty()) return;
+  e.preventDefault();
+  e.returnValue = '';
 });
 /* Document numbers (RCP-0012, PRP-0003, ...)
  Each device keeps one number per prefix reserved in advance from the shared server counter,

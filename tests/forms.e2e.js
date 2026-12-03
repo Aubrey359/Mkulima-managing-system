@@ -208,7 +208,7 @@ const LIBS = {
   await go('book');
   await fillSave('Booking', '.main', 'saveBook');
   await go('inv');
-  await fillSave('Inventory item', '.main', 'DB\\.inv\\.push');
+  await fillSave('Inventory item', '.main', 'saveInv');
   await go('sow');
   await p.evaluate(() => {
     const s = document.getElementById('s_var');

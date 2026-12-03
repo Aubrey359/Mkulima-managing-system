@@ -25,7 +25,7 @@ function rSales() {
 }
 function orderForm() {
   var h =
-    '<div class="card"><h3>' +
+    '<div class="card" data-draft="1"><h3>' +
     t('add') +
     ' — ' +
     t('sales') +
@@ -134,6 +134,7 @@ function orderForm() {
     ' receipt after save</label></div></div>';
   document.getElementById('salesBody').innerHTML = h;
   addItemRow();
+  formSnapTake();
 }
 function quickCust() {
   openModal(
@@ -223,7 +224,7 @@ function priceHint(sel) {
       return x.id === v;
     });
     if (it) {
-      nm = it.name;
+      nm = invLabel(it);
       unit = it.unit;
     }
   }
@@ -235,21 +236,30 @@ function addItemRow() {
   var tb = document.getElementById('o_items');
   var tr = document.createElement('tr');
   tr.innerHTML =
-    '<td><select class="oi_item" onchange="itemAuto(this)"><option value="">— item —</option>' +
+    '<td><div class="rowflex"><select class="oi_item" onchange="itemAuto(this)" style="flex:1"><option value="">— item —</option>' +
     catOptions() +
     '<optgroup label="Inventory (stock)">' +
     DB.inv
       .map(function (i) {
-        return '<option value="' + i.id + '">' + esc(i.name) + '</option>';
+        return '<option value="' + i.id + '">' + esc(invLabel(i)) + '</option>';
       })
       .join('') +
-    '</optgroup></select></td>' +
+    '</optgroup></select><button type="button" class="btn gray sm" title="Search products" onclick="oiFind(this)"><svg class="ic"><use href="#i-search"/></svg></button></div></td>' +
     '<td><input type="number" class="oi_price" oninput="oCalc()"></td><td class="oi_stock" style="color:var(--muted)">—</td>' +
     '<td><input type="number" class="oi_qty" value="1" oninput="oCalc()"></td><td class="oi_amt">0</td><td><button class="btn red sm" onclick="this.parentNode.parentNode.remove();oCalc()">x</button></td>';
   tb.appendChild(tr);
 }
+function oiFind(btn) {
+  var tr = btn.closest('tr');
+  pickProduct(function (v) {
+    var sel = tr.querySelector('.oi_item');
+    if (!sel) return;
+    sel.value = v;
+    itemAuto(sel);
+  });
+}
 function itemAuto(sel) {
-  var tr = sel.parentNode.parentNode,
+  var tr = sel.closest('tr'),
     v = sel.value;
   if (v.indexOf('c:') === 0) {
     var c = DB.cat.find(function (x) {
@@ -318,11 +328,11 @@ function saveOrder() {
       return x.id === id;
     });
     if (q > num(it.qty)) {
-      alert('Not enough stock: ' + it.name + ' (have ' + it.qty + ')');
+      alert('Not enough stock: ' + invLabel(it) + ' (have ' + it.qty + ' ' + it.unit + ')');
       ok = false;
       return;
     }
-    items.push({ itemId: id, name: it.name, price: num(tr.querySelector('.oi_price').value), qty: q });
+    items.push({ itemId: id, name: invLabel(it), price: num(tr.querySelector('.oi_price').value), qty: q });
   });
   if (!items.length) {
     alert('Add at least one item');

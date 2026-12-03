@@ -2,7 +2,7 @@
 function rBook() {
   var h =
     hint('book') +
-    '<div class="card"><h3>' +
+    '<div class="card" data-draft="1"><h3>' +
     t('add') +
     ' — ' +
     t('book') +
@@ -24,16 +24,22 @@ function rBook() {
     '</datalist><input type="hidden" id="b_cust"><button class="btn sm" onclick="bQuickCust()">+ ' +
     t('newcust') +
     '</button></div><div id="b_cust_hint" style="font-size:11px;color:var(--muted);margin-top:4px"></div></div>' +
-    '<div><label>' +
+    '</div>' +
+    '<div class="tw mt"><table><tr><th style="width:36%">Product / ' +
     t('variety') +
-    ' / Item</label><input id="b_var" placeholder="e.g. Tomato Seedlings" onchange="bVarAuto()"></div>' +
-    '<div><label>' +
-    t('qty') +
-    '</label><input type="number" id="b_qty" value="0"></div>' +
-    '<div><label>' +
+    '</th><th>' +
     t('price') +
-    '</label><input type="number" id="b_price" value="0"></div>' +
-    '<div><label>Deposit</label><input type="number" id="b_dep" value="0"></div></div>' +
+    '</th><th>Stock</th><th>' +
+    t('qty') +
+    '</th><th>' +
+    t('amount') +
+    '</th><th></th></tr><tbody id="b_items"></tbody></table></div>' +
+    '<div class="mt"><button type="button" class="btn gray sm" onclick="bAddItemRow()">+ Product</button></div>' +
+    '<div class="frow mt"><div><label>Deposit</label><input type="number" id="b_dep" value="0" oninput="bCalc()"></div><div><label>' +
+    t('amount') +
+    '</label><input id="b_total" readonly value="0"></div><div><label>' +
+    t('balance') +
+    '</label><input id="b_bal" readonly value="0"></div></div>' +
     '<div class="frow"><div><label>Pick-up / delivery date</label><input type="date" id="b_ready"></div><div><label>Handover</label><select id="b_type" onchange="bTypeToggle()"><option>Pick-up</option><option>Delivery</option></select></div><div id="b_addr_wrap" style="display:none"><label>Delivery address</label><input id="b_addr" list="b_addr_dl" placeholder="Where to?">' +
     afDatalist('loc', 'b_addr_dl') +
     '</div><div><label>' +
@@ -79,7 +85,7 @@ function rBook() {
     '</option></select>' +
     '<button class="btn sm" onclick="printBook()"><svg class="ic"><use href="#i-printer"/></svg> ' +
     t('print') +
-    '</button><button class="btn blue sm" onclick="exportRows(\'Bookings\',DB.bookings.map(function(b){return{Date:b.date,Customer:b.cname,Variety:b.variety,Qty:b.qty,Price:b.price,Deposit:b.deposit,Balance:b.price*b.qty-b.deposit,Status:b.status,PickUp:b.ready}}))">' +
+    '</button><button class="btn blue sm" onclick="exportRows(\'Bookings\',bookExportRows())">' +
     t('export') +
     '</button></div><div id="book_tbl"></div></div>';
   document.getElementById('content').innerHTML = h;
@@ -87,14 +93,67 @@ function rBook() {
     document.getElementById('bk_q').value = GS.bq;
     GS.bq = '';
   }
+  bAddItemRow();
+  formSnapTake();
   rBookList();
 }
+function bookExportRows() {
+  return DB.bookings.map(function (b) {
+    return {
+      Date: b.date,
+      Customer: b.cname,
+      Products: bookItems(b)
+        .map(function (x) {
+          return x.name + ' x' + x.qty + ' @ ' + x.price;
+        })
+        .join('; '),
+      Qty: b.qty,
+      Total: bookTotal(b),
+      Deposit: b.deposit,
+      Balance: bookTotal(b) - num(b.deposit),
+      Status: b.status,
+      PickUp: b.ready
+    };
+  });
+}
 function saveBook() {
-  var v = document.getElementById('b_var').value.trim();
-  if (!v) {
-    alert(t('variety') + '?');
+  var items = [],
+    ok = true;
+  document.querySelectorAll('#b_items tr').forEach(function (tr) {
+    var id = tr.querySelector('.bi_item').value;
+    if (!id) return;
+    var q = num(tr.querySelector('.bi_qty').value),
+      price = num(tr.querySelector('.bi_price').value);
+    if (id.indexOf('c:') === 0) {
+      var ci = DB.cat.find(function (x) {
+        return x.id === id.slice(2);
+      });
+      if (!ci) return;
+      items.push({ itemId: null, catId: ci.id, name: catLabel(ci), qty: q, price: price });
+      return;
+    }
+    var it = DB.inv.find(function (x) {
+      return x.id === id;
+    });
+    if (!it) return;
+    if (q > num(it.qty)) {
+      alert('Not enough stock: ' + invLabel(it) + ' (have ' + it.qty + ' ' + it.unit + ')');
+      ok = false;
+      return;
+    }
+    items.push({ itemId: id, name: invLabel(it), qty: q, price: price });
+  });
+  if (!items.length) {
+    alert('Add at least one product');
     return;
   }
+  if (!ok) return;
+  var total = items.reduce(function (a, x) {
+    return a + num(x.qty) * num(x.price);
+  }, 0);
+  var qty = items.reduce(function (a, x) {
+    return a + num(x.qty);
+  }, 0);
   var cid = document.getElementById('b_cust').value,
     typed = (document.getElementById('b_custq').value || '').trim(),
     cname = cid ? custName(cid) : typed || prompt(t('customer') + ':', 'Walk-in');
@@ -105,9 +164,15 @@ function saveBook() {
     date: document.getElementById('b_date').value,
     custId: cid,
     cname: cname,
-    variety: v,
-    qty: num(document.getElementById('b_qty').value),
-    price: num(document.getElementById('b_price').value),
+    items: items,
+    variety: items
+      .map(function (x) {
+        return x.name;
+      })
+      .join(', '),
+    qty: qty,
+    price: qty ? Math.round((total / qty) * 100) / 100 : 0,
+    total: total,
     deposit: dep,
     ready: document.getElementById('b_ready').value,
     type: document.getElementById('b_type').value,
@@ -119,7 +184,9 @@ function saveBook() {
   };
   if (b.addr) afTrack('loc', b.addr);
   DB.bookings.push(b);
-  logPrice(cid || '', v, b.price);
+  items.forEach(function (x) {
+    logPrice(cid || '', x.name, x.price);
+  });
   if (dep > 0) {
     DB.income.push({
       id: uid(),
@@ -176,13 +243,90 @@ function bFillAddr(loc) {
     a.setAttribute('data-auto', loc);
   }
 }
-function bVarAuto() {
-  var cid = (document.getElementById('b_cust') || {}).value,
-    v = (document.getElementById('b_var').value || '').trim(),
-    p = document.getElementById('b_price');
-  if (!cid || !v || !p || num(p.value)) return;
-  var lp = lastPrice(cid, v);
-  if (lp != null) p.value = lp;
+/* ---------- Products: many per booking, auto-fill prices, search ---------- */
+function bAddItemRow() {
+  var tb = document.getElementById('b_items');
+  if (!tb) return;
+  var tr = document.createElement('tr');
+  tr.innerHTML =
+    '<td><div class="rowflex"><select class="bi_item" onchange="bItemAuto(this)" style="flex:1"><option value="">— product —</option>' +
+    catOptions() +
+    '<optgroup label="Inventory (stock)">' +
+    DB.inv
+      .map(function (i) {
+        return '<option value="' + i.id + '">' + esc(invLabel(i)) + '</option>';
+      })
+      .join('') +
+    '</optgroup></select><button type="button" class="btn gray sm" title="Search products" onclick="bFind(this)"><svg class="ic"><use href="#i-search"/></svg></button></div></td>' +
+    '<td><input type="number" class="bi_price" oninput="bCalc()"></td><td class="bi_stock" style="color:var(--muted)">—</td>' +
+    '<td><input type="number" class="bi_qty" value="1" oninput="bCalc()"></td><td class="bi_amt">0</td><td><button type="button" class="btn red sm" onclick="this.closest(\'tr\').remove();bCalc()">x</button></td>';
+  tb.appendChild(tr);
+  bCalc();
+}
+function bFind(btn) {
+  var tr = btn.closest('tr');
+  pickProduct(function (v) {
+    var sel = tr.querySelector('.bi_item');
+    if (!sel) return;
+    sel.value = v;
+    bItemAuto(sel);
+  });
+}
+function bItemAuto(sel) {
+  var tr = sel.closest('tr'),
+    v = sel.value,
+    priceEl = tr.querySelector('.bi_price'),
+    stockEl = tr.querySelector('.bi_stock'),
+    nm = '',
+    defPrice = 0;
+  if (v.indexOf('c:') === 0) {
+    var c = DB.cat.find(function (x) {
+      return x.id === v.slice(2);
+    });
+    if (c) {
+      nm = catLabel(c);
+      defPrice = num(c.price);
+      stockEl.textContent = 'catalogue';
+    }
+  } else {
+    var it = DB.inv.find(function (x) {
+      return x.id === v;
+    });
+    if (it) {
+      nm = invLabel(it);
+      defPrice = num(it.price);
+      stockEl.textContent = it.qty + ' ' + it.unit;
+    }
+  }
+  priceEl.value = defPrice;
+  // The same customer's last price for this product wins over the list price
+  var cid = (document.getElementById('b_cust') || {}).value;
+  if (cid && nm) {
+    var lp = lastPrice(cid, nm);
+    if (lp != null) priceEl.value = lp;
+  }
+  bCalc();
+}
+function bCalc() {
+  var total = 0;
+  document.querySelectorAll('#b_items tr').forEach(function (tr) {
+    var a = num(tr.querySelector('.bi_price').value) * num(tr.querySelector('.bi_qty').value);
+    tr.querySelector('.bi_amt').textContent = a.toLocaleString();
+    total += a;
+  });
+  var tEl = document.getElementById('b_total'),
+    balEl = document.getElementById('b_bal'),
+    depEl = document.getElementById('b_dep');
+  if (tEl) tEl.value = total;
+  if (balEl) balEl.value = total - num(depEl ? depEl.value : 0);
+}
+function bookItems(b) {
+  return b.items && b.items.length ? b.items : [{ name: b.variety, qty: b.qty, price: b.price }];
+}
+function bookTotal(b) {
+  return bookItems(b).reduce(function (a, x) {
+    return a + num(x.qty) * num(x.price);
+  }, 0);
 }
 function bSetCust(id, name) {
   var q = document.getElementById('b_custq'),
@@ -254,13 +398,18 @@ function rBookList() {
       return true;
     })
     .map(function (b) {
-      var bal = b.qty * b.price - b.deposit;
+      var total = bookTotal(b),
+        bal = total - num(b.deposit);
       return [
         b.date,
         '<b>' + esc(b.cname) + '</b>',
-        esc(b.variety),
+        bookItems(b)
+          .map(function (x) {
+            return esc(x.name) + ' ×' + x.qty + ' @ ' + fmt(x.price);
+          })
+          .join('<br>'),
         b.qty,
-        fmt(b.price),
+        fmt(total),
         fmt(b.deposit),
         bal > 0
           ? '<span class="low">' + fmt(bal) + '</span>'
@@ -297,9 +446,9 @@ function rBookList() {
     [
       t('date'),
       t('customer'),
-      t('variety'),
+      'Products',
       t('qty'),
-      t('price'),
+      t('amount'),
       'Deposit',
       t('balance'),
       'Pick-up',
@@ -315,18 +464,32 @@ function bookSet(id, st) {
   var b = DB.bookings.find(function (x) {
     return x.id === id;
   });
-  b.status = st;
+  if (!b) return;
   if (st === 'Picked') {
-    var it = DB.inv.find(function (x) {
-      return x.name.toLowerCase() === b.variety.toLowerCase();
+    var short = null;
+    bookItems(b).forEach(function (x) {
+      var it = x.itemId
+        ? DB.inv.find(function (i) {
+            return i.id === x.itemId;
+          })
+        : invByName(x.name);
+      if (it && num(it.qty) < num(x.qty) && !short) short = it;
     });
-    if (it) {
-      if (num(it.qty) < b.qty) {
-        alert('Not enough stock of ' + it.name + ' (have ' + it.qty + ')');
-        b.status = 'Ready';
-      } else it.qty -= b.qty;
+    if (short) {
+      alert('Not enough stock of ' + invLabel(short) + ' (have ' + short.qty + ' ' + short.unit + ')');
+      return;
     }
+    bookItems(b).forEach(function (x) {
+      var it = x.itemId
+        ? DB.inv.find(function (i) {
+            return i.id === x.itemId;
+          })
+        : invByName(x.name);
+      if (it) it.qty = num(it.qty) - num(x.qty);
+    });
+    logAudit('Stock out for booking — ' + b.cname);
   }
+  b.status = st;
   saveDB();
   rBookList();
 }
@@ -335,11 +498,15 @@ function printBook() {
     return [
       b.date,
       b.cname,
-      b.variety,
+      bookItems(b)
+        .map(function (x) {
+          return x.name + ' x' + x.qty + ' @ ' + fmt(x.price);
+        })
+        .join('<br>'),
       b.qty,
-      fmt(b.price),
+      fmt(bookTotal(b)),
       fmt(b.deposit),
-      fmt(b.qty * b.price - b.deposit),
+      fmt(bookTotal(b) - num(b.deposit)),
       b.ready || '—',
       b.status
     ];
@@ -352,9 +519,9 @@ function printBook() {
         [
           t('date'),
           t('customer'),
-          t('variety'),
+          'Products',
           t('qty'),
-          t('price'),
+          t('amount'),
           'Deposit',
           t('balance'),
           'Pick-up',

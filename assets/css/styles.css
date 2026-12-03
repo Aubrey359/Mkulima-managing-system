@@ -1217,6 +1217,22 @@ label {
 .right {
   text-align: right;
 }
+.ppRow {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line, #e5e7eb);
+  cursor: pointer;
+  line-height: 1.35;
+}
+.ppRow:last-child {
+  border-bottom: 0;
+}
+.ppRow:hover,
+.ppRow:active {
+  background: rgba(20, 83, 45, 0.07);
+}
+.ppRow small {
+  color: var(--muted);
+}
 .rowflex {
   display: flex;
   gap: 8px;

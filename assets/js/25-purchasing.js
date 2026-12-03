@@ -43,7 +43,7 @@ function rPurch() {
     '</select></div><div><label>Item</label><select id="pu_item"><option value="+">+ New…</option>' +
     DB.inv
       .map(function (i) {
-        return '<option value="' + i.id + '">' + esc(i.name) + '</option>';
+        return '<option value="' + i.id + '">' + esc(invLabel(i)) + '</option>';
       })
       .join('') +
     '</select></div><div><label>New Item</label><input id="pu_new"></div></div>' +
@@ -94,10 +94,10 @@ function savePurch() {
       id: uid(),
       date: pu_date.value,
       cat: 'Supplies',
-      desc: 'Purchase: ' + it.name + ' ×' + q,
+      desc: 'Purchase: ' + invLabel(it) + ' ×' + q,
       amount: q * cost
     });
-  logAudit('Purchase ' + it.name + ' x' + q + ' — ' + fmt(q * cost));
+  logAudit('Purchase ' + invLabel(it) + ' x' + q + ' — ' + fmt(q * cost));
   saveDB();
   rPurch();
 }
@@ -117,7 +117,7 @@ function rPurchList() {
         return [
           p.date,
           s ? esc(s.name) : '—',
-          i ? esc(i.name) : '—',
+          i ? esc(invLabel(i)) : '—',
           p.qty,
           fmt(p.total),
           p.paid
