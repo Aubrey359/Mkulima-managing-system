@@ -14,16 +14,19 @@ function rBook() {
     '"></div>' +
     '<div><label>' +
     t('customer') +
-    '</label><select id="b_cust"><option value="">— Walk-in —</option>' +
+    ' (type to search or add new)</label><div class="rowflex"><input id="b_custq" list="b_cust_dl" placeholder="Type customer name…" oninput="bCustTypeAhead()" style="flex:1">' +
+    '<datalist id="b_cust_dl">' +
     DB.cust
       .map(function (c) {
-        return '<option value="' + c.id + '">' + esc(c.name) + '</option>';
+        return '<option value="' + esc(c.name) + '">' + esc(c.phone || '') + '</option>';
       })
       .join('') +
-    '</select></div>' +
+    '</datalist><input type="hidden" id="b_cust"><button class="btn sm" onclick="bQuickCust()">+ ' +
+    t('newcust') +
+    '</button></div><div id="b_cust_hint" style="font-size:11px;color:var(--muted);margin-top:4px"></div></div>' +
     '<div><label>' +
     t('variety') +
-    ' / Item</label><input id="b_var" placeholder="e.g. Tomato Seedlings"></div>' +
+    ' / Item</label><input id="b_var" placeholder="e.g. Tomato Seedlings" onchange="bVarAuto()"></div>' +
     '<div><label>' +
     t('qty') +
     '</label><input type="number" id="b_qty" value="0"></div>' +
@@ -93,7 +96,8 @@ function saveBook() {
     return;
   }
   var cid = document.getElementById('b_cust').value,
-    cname = cid ? custName(cid) : prompt(t('customer') + ':', 'Walk-in');
+    typed = (document.getElementById('b_custq').value || '').trim(),
+    cname = cid ? custName(cid) : typed || prompt(t('customer') + ':', 'Walk-in');
   if (!cname) return;
   var dep = num(document.getElementById('b_dep').value);
   var b = {
@@ -127,6 +131,114 @@ function saveBook() {
   }
   saveDB();
   rBookList();
+}
+/* ---------- Customer picking: type-ahead, auto-fill and quick add ---------- */
+function bCustTypeAhead() {
+  var q = document.getElementById('b_custq'),
+    h = document.getElementById('b_cust');
+  if (!q || !h) return;
+  var v = (q.value || '').trim().toLowerCase(),
+    digits = v.replace(/\D/g, '');
+  var m = null;
+  if (v) {
+    m = DB.cust.find(function (c) {
+      return (c.name || '').toLowerCase() === v;
+    });
+    if (!m && digits.length >= 6) {
+      m = DB.cust.find(function (c) {
+        return (c.phone || '').replace(/\D/g, '').slice(-9) === digits.slice(-9);
+      });
+    }
+  }
+  h.value = m ? m.id : '';
+  bCustAuto();
+}
+function bCustAuto() {
+  var el = document.getElementById('b_cust'),
+    hint = document.getElementById('b_cust_hint');
+  if (!el) return;
+  var c = DB.cust.find(function (x) {
+    return x.id === el.value;
+  });
+  if (!c) {
+    if (hint) hint.textContent = '';
+    return;
+  }
+  if (hint) hint.textContent = [c.phone, c.loc].filter(Boolean).join(' · ');
+  bFillAddr(c.loc);
+}
+function bFillAddr(loc) {
+  var a = document.getElementById('b_addr');
+  if (!a || !loc) return;
+  var auto = a.getAttribute('data-auto') || '';
+  if (!a.value.trim() || a.value === auto) {
+    a.value = loc;
+    a.setAttribute('data-auto', loc);
+  }
+}
+function bVarAuto() {
+  var cid = (document.getElementById('b_cust') || {}).value,
+    v = (document.getElementById('b_var').value || '').trim(),
+    p = document.getElementById('b_price');
+  if (!cid || !v || !p || num(p.value)) return;
+  var lp = lastPrice(cid, v);
+  if (lp != null) p.value = lp;
+}
+function bSetCust(id, name) {
+  var q = document.getElementById('b_custq'),
+    h = document.getElementById('b_cust');
+  if (q) q.value = name;
+  if (h) h.value = id;
+  bCustAuto();
+}
+function bQuickCust() {
+  openModal(
+    '<h3>+ ' +
+      t('newcust') +
+      '</h3><div class="frow"><div><label>' +
+      t('name') +
+      '</label><input id="bqc_name"></div><div><label>' +
+      t('tel') +
+      '</label><input id="bqc_phone"></div><div><label>Propagation</label><input id="bqc_prop"></div></div>' +
+      '<div class="frow"><div><label><svg class="ic"><use href="#i-pin"/></svg> Location</label><input id="bqc_loc" list="bqc_loc_dl">' +
+      afDatalist('loc', 'bqc_loc_dl') +
+      '</div><div><label>Customer Type</label><select id="bqc_ctype"><option value="">—</option><option>Propagates own seeds</option><option>Buys ready seedlings</option><option>Other</option></select></div></div>' +
+      '<div class="mt"><button class="btn" onclick="bSaveQuickCust()"><svg class="ic"><use href="#i-save"/></svg> ' +
+      t('save') +
+      '</button> <button class="btn gray" onclick="closeModal()">' +
+      t('close') +
+      '</button></div>'
+  );
+}
+function bSaveQuickCust() {
+  var n = document.getElementById('bqc_name').value.trim();
+  if (!n) {
+    alert(t('name') + '?');
+    return;
+  }
+  var loc = document.getElementById('bqc_loc').value;
+  afTrack('loc', loc);
+  var nc = {
+    id: uid(),
+    name: n,
+    phone: document.getElementById('bqc_phone').value,
+    email: '',
+    loc: loc,
+    prop: document.getElementById('bqc_prop').value,
+    crop: '',
+    qty: '',
+    price: '',
+    notes: '',
+    custType: document.getElementById('bqc_ctype').value,
+    lastBought: '',
+    lastDate: '',
+    lastMethod: ''
+  };
+  DB.cust.push(nc);
+  logAudit('Added customer ' + n + ' (booking)');
+  saveDB();
+  closeModal();
+  bSetCust(nc.id, nc.name);
 }
 function rBookList() {
   var q = (document.getElementById('bk_q').value || '').toLowerCase(),

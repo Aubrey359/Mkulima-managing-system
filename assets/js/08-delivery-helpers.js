@@ -1,7 +1,8 @@
 /* ================= DELIVERY helpers ================= */
 function bTypeToggle() {
-  document.getElementById('b_addr_wrap').style.display =
-    document.getElementById('b_type').value === 'Delivery' ? '' : 'none';
+  var del = document.getElementById('b_type').value === 'Delivery';
+  document.getElementById('b_addr_wrap').style.display = del ? '' : 'none';
+  if (del && typeof bCustAuto === 'function') bCustAuto();
 }
 function oHandToggle() {
   var l = document.getElementById('o_hand').value === 'later';
