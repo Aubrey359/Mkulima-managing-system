@@ -151,6 +151,13 @@ var EN = {
   zreport: 'Daily summary (Z report)'
 };
 var RANKS = ['Sales', 'Marketing', 'Sowing', 'Others'];
+var DEPARTMENTS = [
+  'Sales / Production Marketing',
+  'Sowing / Irrigation Orchard',
+  'Security',
+  'Irrigation / Packing',
+  'Trays / Germination Check'
+];
 var LOGO_ICON = 'assets/logo-160.png';
 // Load the logo now so it is ready when a receipt is printed
 new Image().src = LOGO_ICON;
@@ -499,7 +506,7 @@ function isLoise() {
   return role() === 'loise';
 }
 function empName(id) {
-  if (id === 'loise') return 'Loise (Owner)';
+  if (id === 'loise') return 'Loise';
   var e = DB.emp.find(function (x) {
     return x.id === id;
   });
@@ -537,7 +544,27 @@ function coHeader() {
   );
 }
 function pwMark() {
-  return '<div id="pwMark"><img src="' + LOGO_ICON + '" alt=""></div>';
+  return '<div id="pwMark"><img src="' + LOGO_ICON + '" alt=""></div>' + wmTiles();
+}
+// Repeated company-name watermark spread over the whole printed page
+function wmTiles() {
+  var pos = [
+    'top:6%;left:2%',
+    'top:20%;left:47%',
+    'top:37%;left:1%',
+    'top:56%;left:46%',
+    'top:74%;left:2%',
+    'top:89%;left:47%'
+  ];
+  return (
+    '<div class="wmTiles">' +
+    pos
+      .map(function (s) {
+        return '<span style="' + s + '">' + esc(COMPANY.name) + '</span>';
+      })
+      .join('') +
+    '</div>'
+  );
 }
 function printHTML(html, cls) {
   var p = document.getElementById('printArea');

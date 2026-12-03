@@ -15,7 +15,7 @@ function rEmp() {
     '<button class="btn" onclick="empForm()">+ ' +
     t('employee') +
     '</button>' +
-    '<button class="btn blue sm" onclick="exportRows(\'Employees\',DB.emp.map(function(e){return{Name:e.name,Phone:e.phone,Rank:e.rank,Joined:e.joined,Status:e.status,Salary:e.salary}}))">' +
+    '<button class="btn blue sm" onclick="exportRows(\'Employees\',DB.emp.map(function(e){return{Name:e.name,Phone:e.phone,Rank:e.rank,Department:e.dept,Joined:e.joined,Status:e.status,Salary:e.salary}}))">' +
     t('export') +
     '</button></div><div id="emp_tbl"></div></div>' +
     rLoanCard();
@@ -33,6 +33,7 @@ function rEmpList() {
       return [
         '<b>' + esc(e.name) + '</b><br><small>' + esc(e.phone || '') + '</small>',
         '<span class="badge b">' + e.rank + '</span>',
+        esc(e.dept || '—'),
         e.joined || '—',
         fmt(e.salary),
         e.status,
@@ -48,7 +49,7 @@ function rEmpList() {
       ];
     });
   document.getElementById('emp_tbl').innerHTML = tbl(
-    [t('employee'), 'Rank', 'Joined', 'Salary', t('status'), '/'],
+    [t('employee'), 'Rank', 'Department', 'Joined', 'Salary', t('status'), '/'],
     rows
   );
 }
@@ -57,7 +58,7 @@ function empForm(id) {
     ? DB.emp.find(function (x) {
         return x.id === id;
       })
-    : { name: '', phone: '', rank: 'Worker', joined: today(), salary: 0, status: 'Active' };
+    : { name: '', phone: '', rank: 'Worker', dept: '', joined: today(), salary: 0, status: 'Active' };
   openModal(
     '<h3>' +
       (id ? t('edit') : t('add')) +
@@ -77,6 +78,13 @@ function empForm(id) {
       RANKS.concat(e.rank && RANKS.indexOf(e.rank) < 0 ? [e.rank] : [])
         .map(function (r) {
           return '<option' + (r === e.rank ? ' selected' : '') + '>' + r + '</option>';
+        })
+        .join('') +
+      '</select></div>' +
+      '<div><label>Department</label><select id="ef_dept"><option value="">—</option>' +
+      DEPARTMENTS.concat(e.dept && DEPARTMENTS.indexOf(e.dept) < 0 ? [e.dept] : [])
+        .map(function (d) {
+          return '<option' + (d === e.dept ? ' selected' : '') + '>' + d + '</option>';
         })
         .join('') +
       '</select></div>' +
@@ -112,6 +120,7 @@ function saveEmp(id) {
     name: n,
     phone: ef_phone.value,
     rank: ef_rank.value,
+    dept: ef_dept.value,
     joined: ef_joined.value,
     salary: num(ef_salary.value),
     status: ef_status.value

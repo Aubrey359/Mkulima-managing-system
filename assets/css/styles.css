@@ -1102,6 +1102,9 @@ label {
   .wm {
     display: none;
   }
+  .wmTiles {
+    display: none;
+  }
   @media print {
     #pwMark {
       display: block !important;
@@ -1111,9 +1114,29 @@ label {
       transform: translate(-50%, -50%);
       width: 118mm;
       max-width: 80%;
-      opacity: 0.055;
+      opacity: 0.1;
       z-index: 0;
       pointer-events: none;
+    }
+    .wmTiles {
+      display: block !important;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      overflow: hidden;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .wmTiles span {
+      position: absolute;
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: 5px;
+      color: rgba(20, 83, 45, 0.11);
+      transform: rotate(-32deg);
+      white-space: nowrap;
     }
     #pwMark img {
       width: 100%;
@@ -1134,9 +1157,9 @@ label {
       pointer-events: none;
       z-index: 0;
       white-space: nowrap;
-      opacity: 0.12;
+      opacity: 0.2;
     }
-    #printArea > *:not(#pwMark) {
+    #printArea > *:not(#pwMark):not(.wmTiles) {
       position: relative;
       z-index: 1;
     }

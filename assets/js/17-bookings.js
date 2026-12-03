@@ -48,7 +48,7 @@ function rBook() {
     t('visit') +
     '</option></select></div><div><label>' +
     t('tended') +
-    '</label><select id="b_emp"><option value="">—</option><option value="loise">Loise (Owner)</option>' +
+    '</label><select id="b_emp"><option value="">—</option><option value="loise">Loise</option>' +
     DB.emp
       .filter(function (e) {
         return e.status === 'Active';

@@ -53,7 +53,7 @@ function orderForm() {
     t('tended') +
     ' (' +
     t('employee') +
-    ')</label><select id="o_emp"><option value="">—</option><option value="loise">Loise (Owner)</option>' +
+    ')</label><select id="o_emp"><option value="">—</option><option value="loise">Loise</option>' +
     DB.emp
       .filter(function (e) {
         return e.status === 'Active';
@@ -329,6 +329,32 @@ function saveOrder() {
     return;
   }
   if (!ok) return;
+  // Ask before anything is written, so a wrong sale is never recorded by accident
+  var _total = num(document.getElementById('o_total').value),
+    _paid = num(document.getElementById('o_paid').value);
+  var _who = custId
+    ? custName(custId)
+    : (document.getElementById('o_custq').value || '').trim() || 'Walk-in Customer';
+  if (
+    !confirm(
+      'Record this sale?\n\nCustomer: ' +
+        _who +
+        '\nItems:\n' +
+        items
+          .map(function (x) {
+            return x.qty + ' × ' + x.name;
+          })
+          .join('\n') +
+        '\n\nTotal: ' +
+        fmt(_total) +
+        '\nPaid: ' +
+        fmt(_paid) +
+        '\nBalance: ' +
+        fmt(_total - _paid) +
+        '\n\nOK = save · Cancel = go back and fix it'
+    )
+  )
+    return;
   // M-Pesa: use the code from the payment request, or the one typed from the customer's SMS
   var mpesaSel = document.getElementById('o_pay').value === 'M-Pesa',
     mref = mpesaSel ? (document.getElementById('o_mref').value || '').trim().toUpperCase() : '';
