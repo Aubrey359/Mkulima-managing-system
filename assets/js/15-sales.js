@@ -56,7 +56,7 @@ function orderForm() {
     ')</label><select id="o_emp"><option value="">—</option><option value="loise">Loise</option>' +
     DB.emp
       .filter(function (e) {
-        return e.status === 'Active';
+        return e.status === 'Active' && e.rank === 'Sales';
       })
       .map(function (e) {
         return '<option value="' + e.id + '">' + esc(e.name) + '</option>';
@@ -541,11 +541,26 @@ function filteredOrders() {
     return true;
   });
 }
+var OB_PAGE = 1, OB_PAGE_SIZE = 10;
+function changeOBPage(d) {
+  OB_PAGE += d;
+  renderOBTable();
+}
 function applyOrderFilters() {
+  OB_PAGE = 1;
+  renderOBTable();
+}
+function renderOBTable() {
   var list = filteredOrders();
-  var rows = list
-    .slice()
-    .reverse()
+  var total = list.reduce(function (a, o) {
+    return a + num(o.total);
+  }, 0);
+  var pages = Math.max(1, Math.ceil(list.length / OB_PAGE_SIZE));
+  if (OB_PAGE > pages) OB_PAGE = pages;
+  if (OB_PAGE < 1) OB_PAGE = 1;
+  var start = (OB_PAGE - 1) * OB_PAGE_SIZE;
+  var pageList = list.slice().reverse().slice(start, start + OB_PAGE_SIZE);
+  var rows = pageList
     .map(function (o) {
       var c = DB.cust.find(function (x) {
         return x.id === o.custId;
@@ -562,11 +577,14 @@ function applyOrderFilters() {
           .join(', ') + delivTag(o),
         fmt(o.total),
         payBadge(o),
+        '<button class="btn gray sm" onclick="viewOrder(\'' +
+          o.id +
+          '\')">View</button> ' +
         '<button class="btn sm" onclick="printDoc(\'' +
           o.id +
           '\',\'Receipt\')"><svg class="ic"><use href="#i-printer"/></svg> ' +
           t('receipt') +
-          '</button> ' +
+          '</button> '
           (num(o.balance) > 0
             ? '<button class="btn amber sm" onclick="payModal(\'' +
               o.id +
@@ -585,9 +603,6 @@ function applyOrderFilters() {
           '\')">x</button>'
       ];
     });
-  var tot = list.reduce(function (a, o) {
-    return a + num(o.total);
-  }, 0);
   document.getElementById('ob_tbl').innerHTML =
     tbl(
       [
@@ -598,17 +613,72 @@ function applyOrderFilters() {
         'Items',
         t('total'),
         t('status'),
-        ''
+        'Actions'
       ],
       rows
     ) +
-    '<p class="mt"><b>' +
+    '<div class="mt rowflex" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span><b>' +
     t('total') +
     ': ' +
-    fmt(tot) +
+    fmt(total) +
     '</b> (' +
     list.length +
-    ' orders)</p>';
+    ' orders)</span><span class="rowflex" style="gap:6px"><button class="btn gray sm" onclick="changeOBPage(-1)" ' + (OB_PAGE <= 1 ? 'disabled' : '') + '>‹ Prev</button><span style="font-size:12px">Page ' + OB_PAGE + ' / ' + pages + '</span><button class="btn gray sm" onclick="changeOBPage(1)" ' + (OB_PAGE >= pages ? 'disabled' : '') + '>Next ›</button></span></div>';
+}
+function viewOrder(id) {
+  var o = DB.orders.find(function (x) {
+    return x.id === id;
+  });
+  if (!o) return;
+  var c = DB.cust.find(function (x) {
+    return x.id === o.custId;
+  }) || {};
+  var h =
+    '<h3>' +
+    esc(o.no) +
+    ' — ' +
+    esc(custName(o.custId)) +
+    '</h3>' +
+    '<p style="font-size:12px;color:var(--muted)">' +
+    esc(o.date) +
+    ' · ' +
+    esc(empName(o.empId)) +
+    ' · ' +
+    esc(o.comm) +
+    '</p>' +
+    '<div class="tw"><table><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr>' +
+    o.items
+      .map(function (x) {
+        return (
+          '<tr><td>' +
+          esc(x.name) +
+          '</td><td style="text-align:center">' +
+          x.qty +
+          '</td><td style="text-align:right">' +
+          fmt(x.price) +
+          '</td><td style="text-align:right">' +
+          fmt(x.qty * x.price) +
+          '</td></tr>'
+        );
+      })
+      .join('') +
+    '</table></div>' +
+    '<p class="mt"><b>Total:</b> ' +
+    fmt(o.total) +
+    ' · <b>Paid:</b> ' +
+    fmt(o.paid) +
+    ' · <b>Balance:</b> ' +
+    fmt(o.balance) +
+    '</p>' +
+    (o.notes ? '<p style="font-size:12px"><b>Notes:</b> ' + esc(o.notes) + '</p>' : '') +
+    '<div class="mt rowflex"><button class="btn sm" onclick="closeModal();printDoc(\'' +
+    o.id +
+    '\',\'Receipt\')">' +
+    t('receipt') +
+    '</button><button class="btn gray" onclick="closeModal()">' +
+    t('close') +
+    '</button></div>';
+  openModal(h);
 }
 function flagFollow(id) {
   var o = DB.orders.find(function (x) {

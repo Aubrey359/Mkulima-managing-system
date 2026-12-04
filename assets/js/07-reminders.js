@@ -238,13 +238,24 @@ function remNotify() {
     if (!notifOn() || !session) return;
     var R = getReminders();
     if (!R.length) return;
+    // Build a signature of the current urgent set so we never fire twice for the same reminder
+    var sig = R.map(function (x) {
+      return x.kind + ':' + x.date + ':' + x.text;
+    }).join('|');
+    var lastSig = localStorage.getItem('mk_rem_sig') || '';
     var last = Number(localStorage.getItem('mk_rem_last') || 0);
-    if (Date.now() - last < 4 * 3600000) return;
+    var due = R.some(function (x) {
+      return x.n <= 0;
+    });
+    // Throttle routine alerts; always allow a new urgent signature through
+    if (sig === lastSig) return;
+    if (!due && Date.now() - last < 4 * 3600000) return;
+    localStorage.setItem('mk_rem_sig', sig);
     localStorage.setItem('mk_rem_last', String(Date.now()));
     var urgent = R.filter(function (x) {
       return x.n <= 0;
     }).length;
-    new Notification('<svg class="ic"><use href="#i-sprout"/></svg> Mkulima reminders', {
+    new Notification('Mkulima reminders', {
       body:
         R.length +
         ' item(s) need attention' +

@@ -13,26 +13,7 @@ function rSow() {
     ' planted</label><input type="date" id="s_date" value="' +
     today() +
     '"></div>' +
-    '<div><label>' +
-    t('variety') +
-    '</label><select id="s_var"><option value="">— stock —</option>' +
-    DB.inv
-      .filter(function (i) {
-        return i.cat === 'Seeds' || i.cat === 'Seedlings';
-      })
-      .map(function (i) {
-        return '<option value="' + i.id + '">' + esc(invLabel(i)) + '</option>';
-      })
-      .join('') +
-    '</select></div>' +
-    '<div><label>' +
-    t('variety') +
-    ' (custom)</label><input id="s_var2"></div>' +
-    '<div><label>' +
-    t('qty') +
-    '</label><input type="number" id="s_qty" value="0"></div>' +
-    '<div><label>Unit</label><select id="s_unit"><option>trays</option><option>seeds</option><option>grams</option></select></div>' +
-    '<div><label>Expected Ready</label><input type="date" id="s_ready"></div></div>' +
+    '<div style="grid-column:1/-1"><label>Products to sow</label><div class="tw"><table><tr><th style="width:34%">Product / variety</th><th>Qty</th><th>Unit</th><th>Expected ready</th><th></th></tr><tbody id="s_items"></tbody></table></div><div class="mt"><button class="btn gray sm" type="button" onclick="sAddItemRow()">+ Product</button></div></div></div>' +
     '<div class="frow"><div><label><svg class="ic"><use href="#i-building"/></svg> Seed Company</label><input id="s_company" list="s_company_dl" placeholder="e.g. Simlaw, Kenya Seed…">' +
     afDatalist('seedcompany', 's_company_dl') +
     '</div>' +
@@ -57,43 +38,106 @@ function rSow() {
     t('print') +
     '</button></div><div id="sow_tbl"></div></div>';
   document.getElementById('content').innerHTML = h;
+  sAddItemRow();
   rSowList();
   renderCal();
 }
+function sAddItemRow() {
+  var tb = document.getElementById('s_items');
+  if (!tb) return;
+  var first = tb.querySelectorAll('tr').length === 0;
+  var tr = document.createElement('tr');
+  tr.innerHTML =
+    '<td><div class="rowflex"><select class="si_var" ' +
+    (first ? 'id="s_var" ' : '') +
+    'onchange="sItemAuto(this)" style="flex:1"><option value="">— stock —</option>' +
+    DB.inv
+      .filter(function (i) {
+        return i.cat === 'Seeds' || i.cat === 'Seedlings';
+      })
+      .map(function (i) {
+        return '<option value="' + i.id + '">' + esc(invLabel(i)) + '</option>';
+      })
+      .join('') +
+    '</select><button type="button" class="btn gray sm" title="Search products" onclick="sFind(this)"><svg class="ic"><use href="#i-search"/></svg></button></div><input class="si_custom" ' +
+    (first ? 'id="s_var2" ' : '') +
+    'placeholder="custom variety" style="margin-top:4px;width:100%"></td>' +
+    '<td><input type="number" class="si_qty" ' +
+    (first ? 'id="s_qty" ' : '') +
+    'value="0" style="width:70px"></td>' +
+    '<td><select class="si_unit" ' +
+    (first ? 'id="s_unit" ' : '') +
+    '><option>trays</option><option>seeds</option><option>grams</option></select></td>' +
+    '<td><input type="date" class="si_ready" ' +
+    (first ? 'id="s_ready" ' : '') +
+    '></td>' +
+    '<td><button type="button" class="btn red sm" onclick="this.parentNode.parentNode.remove()">x</button></td>';
+  tb.appendChild(tr);
+}
+function sFind(btn) {
+  var tr = btn.closest('tr');
+  pickProduct(function (v) {
+    var sel = tr.querySelector('.si_var');
+    if (!sel) return;
+    sel.value = v;
+    sItemAuto(sel);
+  });
+}
+function sItemAuto(sel) {
+  var tr = sel.closest('tr');
+  var it = DB.inv.find(function (x) {
+    return x.id === sel.value;
+  });
+  if (it && tr) {
+    var c = tr.querySelector('.si_custom');
+    if (c && !c.value) c.value = invLabel(it);
+  }
+}
 function saveSow() {
-  var vid = document.getElementById('s_var').value,
-    v = DB.inv.find(function (x) {
+  var date = document.getElementById('s_date').value;
+  var company = document.getElementById('s_company').value.trim(),
+    expiry = document.getElementById('s_expiry').value,
+    notes = document.getElementById('s_notes').value;
+  afTrack('seedcompany', company);
+  var rows = document.querySelectorAll('#s_items tr');
+  var saved = 0,
+    seen = {};
+  rows.forEach(function (tr) {
+    var sel = tr.querySelector('.si_var');
+    var vid = sel ? sel.value : '';
+    var v = DB.inv.find(function (x) {
       return x.id === vid;
     });
-  var variety = v ? invLabel(v) : document.getElementById('s_var2').value;
-  if (!variety) {
+    var custom = tr.querySelector('.si_custom');
+    var variety = v ? invLabel(v) : (custom ? custom.value.trim() : '');
+    if (!variety) return;
+    if (seen[variety]) {
+      alert('Duplicate product: ' + variety);
+      return;
+    }
+    seen[variety] = 1;
+    var qty = num(tr.querySelector('.si_qty').value);
+    var unit = tr.querySelector('.si_unit').value;
+    var ready = tr.querySelector('.si_ready').value;
+    DB.sowing.push({
+      id: uid(),
+      date: date,
+      variety: variety,
+      qty: qty,
+      unit: unit,
+      ready: ready,
+      notes: notes,
+      status: 'Growing',
+      seedCompany: company,
+      expiry: expiry
+    });
+    logAudit('Sowed ' + variety + ' (' + qty + ' ' + unit + ')');
+    saved++;
+  });
+  if (!saved) {
     alert(t('variety') + '?');
     return;
   }
-  var company = document.getElementById('s_company').value.trim(),
-    expiry = document.getElementById('s_expiry').value;
-  afTrack('seedcompany', company);
-  DB.sowing.push({
-    id: uid(),
-    date: document.getElementById('s_date').value,
-    variety: variety,
-    qty: num(document.getElementById('s_qty').value),
-    unit: document.getElementById('s_unit').value,
-    ready: document.getElementById('s_ready').value,
-    notes: document.getElementById('s_notes').value,
-    status: 'Growing',
-    seedCompany: company,
-    expiry: expiry
-  });
-  logAudit(
-    'Sowed ' +
-      variety +
-      ' (' +
-      num(document.getElementById('s_qty').value) +
-      ' ' +
-      document.getElementById('s_unit').value +
-      ')'
-  );
   document.getElementById('s_company').value = '';
   document.getElementById('s_expiry').value = '';
   saveDB();

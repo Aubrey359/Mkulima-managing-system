@@ -1207,6 +1207,12 @@ label {
     padding: 7px 8px;
     border-bottom: 1px solid #d7e6dc;
   }
+  /* Disable watermark overlays when printing to avoid overlap/ghosting */
+  #printArea #pwMark,
+  #printArea .wmTiles,
+  #printArea .wm {
+    display: none !important;
+  }
 }
 .empty {
   text-align: center;
