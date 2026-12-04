@@ -5,15 +5,15 @@ function rRep() {
     '<div class="card"><div class="rowflex">' +
     '<button class="btn" onclick="genRep(\'sales\')">' +
     t('sales') +
-    '</button><button class="btn" onclick="genRep(\'profit\')">P&L</button>' +
+    '</button>' +
+    (isLoise() ? '<button class="btn" onclick="genRep(\'profit\')">P&L</button>' : '') +
     '<button class="btn" onclick="genRep(\'z\')"><svg class="ic"><use href="#i-receipt"/></svg> ' +
     t('zreport') +
     '</button>' +
     '<button class="btn" onclick="genRep(\'inv\')">' +
     t('inv') +
-    '</button><button class="btn" onclick="genRep(\'exp\')">' +
-    t('expenses') +
     '</button>' +
+    (isLoise() ? '<button class="btn" onclick="genRep(\'exp\')">' + t('expenses') + '</button>' : '') +
     '<button class="btn" onclick="genRep(\'att\')">' +
     t('att') +
     '</button><button class="btn" onclick="genRep(\'sow\')">' +
@@ -39,6 +39,10 @@ function rRep() {
   document.getElementById('content').innerHTML = h;
 }
 function genRep(type) {
+  if ((type === 'exp' || type === 'profit') && !isLoise()) {
+    alert('Restricted to Loise.');
+    return;
+  }
   var m = document.getElementById('r_m').value,
     title = '',
     body = '';
@@ -151,20 +155,23 @@ function genRep(type) {
           ['— ' + t('bank'), fmt(byM[t('bank')] || 0)],
           ['— ' + t('credit') + ' ' + t('receive') + 'd', fmt(byM[t('credit')] || 0)],
           ['<b>' + t('receive') + 'd ' + t('total') + '</b>', '<b>' + fmt(received) + '</b>'],
-          [t('credit') + ' (' + (LANG === 'sw' ? 'deni mpya' : 'issued') + ')', fmt(creditIssued)],
-          [t('expenses'), fmt(expD)],
-          ['<b>Net (received - expenses)</b>', '<b>' + fmt(received - expD) + '</b>']
+          [t('credit') + ' (' + (LANG === 'sw' ? 'deni mpya' : 'issued') + ')', fmt(creditIssued)]
         ]
-      ) +
-      '<p style="font-size:11px;margin-top:6px">' +
-      t('acc') +
-      ' entries: ' +
-      fmt(incD) +
-      ' · ' +
-      t('expenses') +
-      ' entries: ' +
-      fmt(expD) +
-      '</p>';
+        .concat(isLoise() ? [[t('expenses'), fmt(expD)]] : [])
+        .concat([
+          ['<b>Net' + (isLoise() ? ' (received - expenses)' : '') + '</b>', '<b>' + fmt(isLoise() ? received - expD : received) + '</b>']
+        ])) +
+      (isLoise()
+        ? '<p style="font-size:11px;margin-top:6px">' +
+          t('acc') +
+          ' entries: ' +
+          fmt(incD) +
+          ' · ' +
+          t('expenses') +
+          ' entries: ' +
+          fmt(expD) +
+          '</p>'
+        : '');
   } else if (type === 'inv') {
     title = t('inv') + ' — ' + today();
     var val = DB.inv.reduce(function (a, i) {

@@ -1,5 +1,9 @@
 /* ================= ACCOUNTING ================= */
 function rAcc() {
+  if (!isLoise()) {
+    document.getElementById('content').innerHTML = '<div class="card"><h3>Accounting</h3><p>Restricted to Loise.</p></div>';
+    return;
+  }
   var m = today().slice(0, 7);
   var h0 = hint('acc');
   var inc = DB.income

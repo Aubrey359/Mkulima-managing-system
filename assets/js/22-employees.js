@@ -75,16 +75,8 @@ function empForm(id) {
       esc(e.phone || '') +
       '"></div>' +
       '<div><label>Department</label><select id="ef_rank">' +
-      DEPARTMENTS.concat(e.rank && DEPARTMENTS.indexOf(e.rank) < 0 ? [e.rank] : []).concat(e.dept && DEPARTMENTS.indexOf(e.dept) < 0 ? [e.dept] : [])
-        .map(function (r) {
-          return '<option' + (r === e.rank ? ' selected' : '') + '>' + r + '</option>';
-        })
-        .join('') +
-      '</select></div>' +
-      '<div><label>Department (alt)</label><select id="ef_dept"><option value="">—</option>' +
-      DEPARTMENTS.concat(e.dept && DEPARTMENTS.indexOf(e.dept) < 0 ? [e.dept] : [])
-        .map(function (d) {
-          return '<option' + (d === e.dept ? ' selected' : '') + '>' + d + '</option>';
+      DEPARTMENTS.map(function (r) {
+          return '<option' + (r === (e.rank || e.dept) ? ' selected' : '') + '>' + r + '</option>';
         })
         .join('') +
       '</select></div>' +
@@ -120,7 +112,7 @@ function saveEmp(id) {
     name: n,
     phone: ef_phone.value,
     rank: ef_rank.value,
-    dept: ef_dept.value || ef_rank.value,
+    dept: ef_rank.value,
     joined: ef_joined.value,
     salary: num(ef_salary.value),
     status: ef_status.value
@@ -137,5 +129,6 @@ function saveEmp(id) {
   logAudit((id ? 'Edited' : 'Added') + ' employee ' + n);
   saveDB();
   closeModal();
-  rEmpList();
+  if (CUR === 'att') rAtt();
+  else rEmpList();
 }

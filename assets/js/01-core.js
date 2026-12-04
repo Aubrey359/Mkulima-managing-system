@@ -514,6 +514,11 @@ function empName(id) {
   });
   return e ? e.name : '—';
 }
+function empFirstName(id) {
+  var n = empName(id);
+  if (!n || n === '—') return n;
+  return String(n).trim().split(/\s+/)[0];
+}
 function custName(id) {
   var c = DB.cust.find(function (x) {
     return x.id === id;

@@ -38,13 +38,15 @@ function rDash() {
       .reduce(function (a, i) {
         return a + num(i.amount);
       }, 0);
-  var mExp = DB.exp
-    .filter(function (e) {
-      return monthOf(e.date) === m;
-    })
-    .reduce(function (a, e) {
-      return a + num(e.amount);
-    }, 0);
+  var mExp = isLoise()
+    ? DB.exp
+        .filter(function (e) {
+          return monthOf(e.date) === m;
+        })
+        .reduce(function (a, e) {
+          return a + num(e.amount);
+        }, 0)
+    : 0;
   var credit = DB.orders.filter(function (o) {
     return num(o.balance) > 0;
   });
@@ -78,13 +80,17 @@ function rDash() {
     ')</span><b>' +
     fmt(mIncome) +
     '</b></div>' +
-    '<div class="stat"><span>' +
-    t('expenses') +
-    ' (' +
-    m +
-    ')</span><b>' +
-    fmt(mExp) +
-    '</b></div>' +
+    (isLoise()
+      ? '<div class="stat"><span>' +
+        t('expenses') +
+        ' (' +
+        m +
+        ')</span><b>' +
+        fmt(mExp) +
+        '</b></div>'
+      : '<div class="stat"><span>' +
+        t('expenses') +
+        '</span><b>Restricted</b></div>') +
     '<div class="stat"><span>' +
     t('credit') +
     ' (' +
@@ -103,10 +109,16 @@ function rDash() {
     hint('dash') +
     '<div class="grid c2"><div class="card"><h3><svg class="ic"><use href="#i-trend-down"/></svg> ' +
     t('chart') +
-    ' — Income vs Expenses</h3><canvas id="ch1" height="120"></canvas></div>' +
-    '<div class="card"><h3><svg class="ic"><use href="#i-trophy"/></svg> Top Selling Items (' +
-    m +
-    ')</h3><canvas id="ch2" height="120"></canvas></div></div>' +
+    (isLoise() ? ' — Income vs Expenses' : ' — Income') +
+    '</h3><canvas id="ch1" height="120"></canvas></div>' +
+    (isLoise()
+      ? '<div class="card"><h3><svg class="ic"><use href="#i-trophy"/></svg> Top Selling Items (' +
+        m +
+        ')</h3><canvas id="ch2" height="120"></canvas></div>'
+      : '<div class="card"><h3><svg class="ic"><use href="#i-trophy"/></svg> Top Selling Items (' +
+        m +
+        ')</h3><p style="font-size:12px;color:var(--muted)">Restricted to Loise.</p></div>') +
+    '</div>' +
     '<div class="card"><h3><svg class="ic"><use href="#i-users"/></svg> ' +
     t('sales') +
     ' ' +
@@ -227,13 +239,15 @@ function drawCharts() {
           }, 0)
     );
     exp.push(
-      DB.exp
-        .filter(function (e) {
-          return monthOf(e.date) === mk;
-        })
-        .reduce(function (a, e) {
-          return a + num(e.amount);
-        }, 0)
+      isLoise()
+        ? DB.exp
+            .filter(function (e) {
+              return monthOf(e.date) === mk;
+            })
+            .reduce(function (a, e) {
+              return a + num(e.amount);
+            }, 0)
+        : 0
     );
   }
   var c1 = document.getElementById('ch1');
@@ -243,10 +257,12 @@ function drawCharts() {
         type: 'bar',
         data: {
           labels: months,
-          datasets: [
-            { label: 'Income', data: inc, backgroundColor: '#22c55e' },
-            { label: 'Expenses', data: exp, backgroundColor: '#f87171' }
-          ]
+          datasets: isLoise()
+            ? [
+                { label: 'Income', data: inc, backgroundColor: '#22c55e' },
+                { label: 'Expenses', data: exp, backgroundColor: '#f87171' }
+              ]
+            : [{ label: 'Income', data: inc, backgroundColor: '#22c55e' }]
         },
         options: { plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
       })
@@ -268,7 +284,7 @@ function drawCharts() {
     })
     .slice(0, 6);
   var c2 = document.getElementById('ch2');
-  if (c2)
+  if (c2 && isLoise())
     CHARTS.push(
       new Chart(c2, {
         type: 'doughnut',

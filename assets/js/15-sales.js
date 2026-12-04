@@ -474,7 +474,7 @@ function saveOrder() {
   var autop = document.getElementById('o_autoprint').checked;
   TAB.sales = 1;
   rSales();
-  if (autop)
+  if (autop && confirm('Print receipt now?\n\nCustomer: ' + custName(custId) + '\nTotal: ' + fmt(total) + '\nBalance: ' + fmt(total - paid) + '\n\nOK = print receipt'))
     setTimeout(function () {
       printDoc(o.id, 'Receipt');
     }, 200);
@@ -572,12 +572,12 @@ function renderOBTable() {
         esc(o.comm),
         (function (its) {
           var s = its
-            .slice(0, 2)
+            .slice(0, 3)
             .map(function (x) {
               return esc(x.name) + ' ×' + x.qty;
             })
-            .join(', ');
-          if (its.length > 2) s += ' +' + (its.length - 2);
+            .join('<br>');
+          if (its.length > 3) s += '<br><small>+' + (its.length - 3) + ' more</small>';
           return s + delivTag(o);
         })(o.items || []),
         fmt(o.total),
