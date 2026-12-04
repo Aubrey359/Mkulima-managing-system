@@ -73,8 +73,8 @@ function rBook() {
     t('search') +
     ' — ' +
     t('customer') +
-    ', variety" oninput="rBookList()" style="min-width:220px">' +
-    '<select id="bk_st" onchange="rBookList()"><option value="">' +
+    ', variety" oninput="applyBookFilters()" style="min-width:220px">' +
+    '<select id="bk_st" onchange="applyBookFilters()"><option value="">' +
     t('all') +
     '</option><option>' +
     t('pending') +
@@ -95,6 +95,7 @@ function rBook() {
   }
   bAddItemRow();
   formSnapTake();
+  BK_PAGE = 1;
   rBookList();
 }
 function bookExportRows() {
@@ -197,7 +198,7 @@ function saveBook() {
     });
   }
   saveDB();
-  rBookList();
+  applyBookFilters();
 }
 /* ---------- Customer picking: type-ahead, auto-fill and quick add ---------- */
 function bCustTypeAhead() {
@@ -384,10 +385,19 @@ function bSaveQuickCust() {
   closeModal();
   bSetCust(nc.id, nc.name);
 }
+var BK_PAGE = 1, BK_PAGE_SIZE = 10;
+function changeBKPage(d) {
+  BK_PAGE += d;
+  rBookList();
+}
+function applyBookFilters() {
+  BK_PAGE = 1;
+  rBookList();
+}
 function rBookList() {
   var q = (document.getElementById('bk_q').value || '').toLowerCase(),
     st = document.getElementById('bk_st').value;
-  var rows = DB.bookings
+  var list = DB.bookings
     .slice()
     .reverse()
     .filter(function (b) {
@@ -396,8 +406,13 @@ function rBookList() {
       if (st === t('ready') && b.status !== 'Ready') return false;
       if (st === t('picked') && b.status !== 'Picked') return false;
       return true;
-    })
-    .map(function (b) {
+    });
+  var pages = Math.max(1, Math.ceil(list.length / BK_PAGE_SIZE));
+  if (BK_PAGE > pages) BK_PAGE = pages;
+  if (BK_PAGE < 1) BK_PAGE = 1;
+  var start = (BK_PAGE - 1) * BK_PAGE_SIZE;
+  var pageList = list.slice(start, start + BK_PAGE_SIZE);
+  var rows = pageList.map(function (b) {
       var total = bookTotal(b),
         bal = total - num(b.deposit);
       return [
@@ -458,7 +473,10 @@ function rBookList() {
       ''
     ],
     rows
-  );
+  ) +
+    '<div class="mt rowflex" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span>' +
+    list.length +
+    ' bookings</span><span class="rowflex" style="gap:6px"><button class="btn gray sm" onclick="changeBKPage(-1)" ' + (BK_PAGE <= 1 ? 'disabled' : '') + '>‹ Prev</button><span style="font-size:12px">Page ' + BK_PAGE + ' / ' + pages + '</span><button class="btn gray sm" onclick="changeBKPage(1)" ' + (BK_PAGE >= pages ? 'disabled' : '') + '>Next ›</button></span></div>';
 }
 function bookSet(id, st) {
   var b = DB.bookings.find(function (x) {

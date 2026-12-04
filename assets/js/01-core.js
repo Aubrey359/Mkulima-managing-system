@@ -150,14 +150,16 @@ var EN = {
   wrongpass: 'Wrong password — please try again',
   zreport: 'Daily summary (Z report)'
 };
-var RANKS = ['Sales', 'Marketing', 'Sowing', 'Others'];
 var DEPARTMENTS = [
-  'Sales / Production Marketing',
-  'Sowing / Irrigation Orchard',
-  'Security',
-  'Irrigation / Packing',
-  'Trays / Germination Check'
+  'SOWING',
+  'IRRIGATION & PACKING',
+  'TRAYS & GERMINATION CHECK',
+  'SALES & PRODUCTION',
+  'ORCHAD',
+  'MARKETING',
+  'SECURITY'
 ];
+var RANKS = DEPARTMENTS.slice();
 var LOGO_ICON = 'assets/logo-160.png';
 // Load the logo now so it is ready when a receipt is printed
 new Image().src = LOGO_ICON;

@@ -53,6 +53,7 @@ function rProp() {
     '</div><div><label>Seed source</label><input id="pj_src" list="pj_src_dl" placeholder="Client\'s own / company">' +
     afDatalist('seedcompany', 'pj_src_dl') +
     '</div><div><label>Seed expiry</label><input type="date" id="pj_exp"></div></div>' +
+    '<div class="mt"><button type="button" class="btn gray sm" onclick="propAddItem()">+ Variety</button></div><div id="pj_items"></div>' +
     '<div class="frow"><div><label>Seedlings quantity</label><input type="number" id="pj_qty" value="0" oninput="propCalc()"></div><div><label>Fee per seedling (KES)</label><input type="number" step="0.5" id="pj_rate" value="1" oninput="propCalc()"></div><div><label>Total fee</label><input id="pj_total" readonly value="0"></div><div><label>Paid now</label><input type="number" id="pj_paid" value="0"></div></div>' +
     '<div class="frow"><div><label>Date received</label><input type="date" id="pj_date" value="' +
     today() +
@@ -72,24 +73,62 @@ function rProp() {
   rPropList();
   rPropClients();
 }
+function propAddItem() {
+  var c = document.getElementById('pj_items');
+  if (!c) return;
+  var row = document.createElement('div');
+  row.className = 'frow pj-extra-row';
+  row.style.marginTop = '6px';
+  row.innerHTML =
+    '<div><label>Crop / Variety</label><input class="pj_var" list="pj_var_dl" placeholder="e.g. Tomato — Anna F1">' +
+    afDatalist('propvar', 'pj_var_dl') +
+    '</div><div><label>Seed source</label><input class="pj_src" list="pj_src_dl" placeholder="Client\'s own / company">' +
+    afDatalist('seedcompany', 'pj_src_dl') +
+    '</div><div><label>Seed expiry</label><input type="date" class="pj_exp"></div>' +
+    '<div><label>Seedlings quantity</label><input type="number" class="pj_qty" value="0"></div>' +
+    '<div><label>Fee per seedling (KES)</label><input type="number" step="0.5" class="pj_rate" value="1"></div>' +
+    '<div><button type="button" class="btn red sm" onclick="this.closest(\'.pj-extra-row\').remove()">x</button></div>';
+  c.appendChild(row);
+}
 function propSave() {
   var g = function (id) {
     return document.getElementById(id).value;
   };
-  var name = g('pj_client').trim(),
-    variety = g('pj_var').trim(),
-    qty = num(g('pj_qty')),
-    rate = num(g('pj_rate'));
+  var name = g('pj_client').trim();
   if (!name) {
     alert('Client name?');
     return;
   }
-  if (!variety) {
-    alert('Crop / variety?');
-    return;
+  // Collect all varieties (primary row + any added rows)
+  var rows = [];
+  var primaryVar = g('pj_var').trim(),
+    primaryQty = num(g('pj_qty')),
+    primaryRate = num(g('pj_rate'));
+  if (primaryVar && primaryQty) {
+    rows.push({
+      variety: primaryVar,
+      src: g('pj_src').trim(),
+      exp: g('pj_exp'),
+      qty: primaryQty,
+      rate: primaryRate || 1
+    });
   }
-  if (!qty) {
-    alert('Seedlings quantity?');
+  document.querySelectorAll('.pj-extra-row').forEach(function (r) {
+    var v = (r.querySelector('.pj_var').value || '').trim(),
+      q = num(r.querySelector('.pj_qty').value),
+      rt = num(r.querySelector('.pj_rate').value);
+    if (v && q) {
+      rows.push({
+        variety: v,
+        src: (r.querySelector('.pj_src').value || '').trim() || g('pj_src').trim(),
+        exp: r.querySelector('.pj_exp').value || g('pj_exp'),
+        qty: q,
+        rate: rt || 1
+      });
+    }
+  });
+  if (!rows.length) {
+    alert('Crop / variety?');
     return;
   }
   var c = DB.cust.find(function (x) {
@@ -103,7 +142,7 @@ function propSave() {
       email: '',
       loc: g('pj_loc'),
       prop: '',
-      crop: variety,
+      crop: primaryVar,
       qty: '',
       price: '',
       notes: '',
@@ -116,36 +155,45 @@ function propSave() {
     afTrack('loc', c.loc);
     logAudit('Added propagation client ' + name);
   }
-  var total = qty * rate,
-    paid = Math.min(num(g('pj_paid')), total);
-  var j = {
-    id: uid(),
-    no: nextNo('PRP'),
-    custId: c.id,
-    variety: variety,
-    src: g('pj_src').trim(),
-    seedExpiry: g('pj_exp'),
-    qty: qty,
-    rate: rate,
-    total: total,
-    paid: paid,
-    date: g('pj_date'),
-    ready: g('pj_ready'),
-    status: 'Sown',
-    notes: g('pj_notes')
-  };
-  DB.prop.push(j);
-  afTrack('propvar', variety);
-  afTrack('seedcompany', j.src);
-  if (paid > 0)
+  var paidTotal = num(g('pj_paid'));
+  var date = g('pj_date'),
+    ready = g('pj_ready'),
+    notes = g('pj_notes'),
+    method = g('pj_method');
+  var paidRemaining = paidTotal;
+  rows.forEach(function (row, idx) {
+    var total = row.qty * row.rate;
+    var paid = idx === 0 ? Math.min(paidRemaining, total) : 0;
+    if (idx === 0) paidRemaining -= paid;
+    var j = {
+      id: uid(),
+      no: nextNo('PRP'),
+      custId: c.id,
+      variety: row.variety,
+      src: row.src,
+      seedExpiry: row.exp,
+      qty: row.qty,
+      rate: row.rate,
+      total: total,
+      paid: paid,
+      date: date,
+      ready: ready,
+      status: 'Sown',
+      notes: notes
+    };
+    DB.prop.push(j);
+    afTrack('propvar', row.variety);
+    afTrack('seedcompany', j.src);
+    logAudit('Propagation job ' + j.no + ' — ' + c.name + ' — ' + row.variety + ' x' + row.qty);
+  });
+  if (paidTotal > 0)
     DB.income.push({
       id: uid(),
-      date: j.date,
-      src: 'Propagation ' + j.no + ' — ' + c.name,
-      amount: paid,
-      method: g('pj_method')
+      date: date,
+      src: 'Propagation ' + (DB.prop[DB.prop.length - rows.length].no) + ' — ' + c.name,
+      amount: paidTotal,
+      method: method
     });
-  logAudit('Propagation job ' + j.no + ' — ' + c.name + ' — ' + variety + ' x' + qty);
   saveDB();
   rProp();
 }

@@ -56,7 +56,7 @@ function orderForm() {
     ')</label><select id="o_emp"><option value="">—</option><option value="loise">Loise</option>' +
     DB.emp
       .filter(function (e) {
-        return e.status === 'Active' && e.rank === 'Sales';
+        return e.status === 'Active' && /sales/i.test((e.rank || '') + ' ' + (e.dept || ''));
       })
       .map(function (e) {
         return '<option value="' + e.id + '">' + esc(e.name) + '</option>';
@@ -570,11 +570,16 @@ function renderOBTable() {
         '<b>' + esc(custName(o.custId)) + '</b><br><small>' + esc((c && c.phone) || '') + '</small>',
         esc(empName(o.empId)),
         esc(o.comm),
-        (o.items || [])
-          .map(function (x) {
-            return esc(x.name) + ' ×' + x.qty;
-          })
-          .join(', ') + delivTag(o),
+        (function (its) {
+          var s = its
+            .slice(0, 2)
+            .map(function (x) {
+              return esc(x.name) + ' ×' + x.qty;
+            })
+            .join(', ');
+          if (its.length > 2) s += ' +' + (its.length - 2);
+          return s + delivTag(o);
+        })(o.items || []),
         fmt(o.total),
         payBadge(o),
         '<button class="btn gray sm" onclick="viewOrder(\'' +

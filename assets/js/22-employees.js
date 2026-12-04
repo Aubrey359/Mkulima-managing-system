@@ -1,11 +1,11 @@
 /* ================= EMPLOYEES ================= */
 function rEmp() {
-  var ranks = RANKS;
+  var ranks = DEPARTMENTS;
   var h =
     hint('emp') +
     '<div class="card"><div class="toolbar"><select id="er_rank" onchange="rEmpList()"><option value="">' +
     t('all') +
-    ' Ranks</option>' +
+    ' Departments</option>' +
     ranks
       .map(function (r) {
         return '<option>' + r + '</option>';
@@ -27,13 +27,13 @@ function rEmpList() {
   var r = document.getElementById('er_rank').value;
   var rows = DB.emp
     .filter(function (e) {
-      return !r || e.rank === r;
+      return !r || e.rank === r || e.dept === r;
     })
     .map(function (e) {
       return [
         '<b>' + esc(e.name) + '</b><br><small>' + esc(e.phone || '') + '</small>',
-        '<span class="badge b">' + e.rank + '</span>',
-        esc(e.dept || '—'),
+        '<span class="badge b">' + (e.rank || e.dept || '—') + '</span>',
+        esc(e.dept || e.rank || '—'),
         e.joined || '—',
         fmt(e.salary),
         e.status,
@@ -49,7 +49,7 @@ function rEmpList() {
       ];
     });
   document.getElementById('emp_tbl').innerHTML = tbl(
-    [t('employee'), 'Rank', 'Department', 'Joined', 'Salary', t('status'), '/'],
+    [t('employee'), 'Department', 'Department', 'Joined', 'Salary', t('status'), '/'],
     rows
   );
 }
@@ -74,14 +74,14 @@ function empForm(id) {
       '</label><input id="ef_phone" value="' +
       esc(e.phone || '') +
       '"></div>' +
-      '<div><label>Rank</label><select id="ef_rank">' +
-      RANKS.concat(e.rank && RANKS.indexOf(e.rank) < 0 ? [e.rank] : [])
+      '<div><label>Department</label><select id="ef_rank">' +
+      DEPARTMENTS.concat(e.rank && DEPARTMENTS.indexOf(e.rank) < 0 ? [e.rank] : []).concat(e.dept && DEPARTMENTS.indexOf(e.dept) < 0 ? [e.dept] : [])
         .map(function (r) {
           return '<option' + (r === e.rank ? ' selected' : '') + '>' + r + '</option>';
         })
         .join('') +
       '</select></div>' +
-      '<div><label>Department</label><select id="ef_dept"><option value="">—</option>' +
+      '<div><label>Department (alt)</label><select id="ef_dept"><option value="">—</option>' +
       DEPARTMENTS.concat(e.dept && DEPARTMENTS.indexOf(e.dept) < 0 ? [e.dept] : [])
         .map(function (d) {
           return '<option' + (d === e.dept ? ' selected' : '') + '>' + d + '</option>';
@@ -120,7 +120,7 @@ function saveEmp(id) {
     name: n,
     phone: ef_phone.value,
     rank: ef_rank.value,
-    dept: ef_dept.value,
+    dept: ef_dept.value || ef_rank.value,
     joined: ef_joined.value,
     salary: num(ef_salary.value),
     status: ef_status.value
