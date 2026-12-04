@@ -54,7 +54,7 @@ const server = http.createServer((req, res) => {
   await page.reload();
   assert(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls the page');
   const saved = await page.evaluate(async () =>
-    (await (await caches.open('mk-app-v1')).keys()).map((r) => new URL(r.url).pathname)
+    (await (await caches.open('mk-app-v5')).keys()).map((r) => new URL(r.url).pathname)
   );
   console.log('saved for offline:', saved.length, 'files');
   assert(

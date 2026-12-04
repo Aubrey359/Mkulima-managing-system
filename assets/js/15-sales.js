@@ -584,7 +584,7 @@ function renderOBTable() {
           o.id +
           '\',\'Receipt\')"><svg class="ic"><use href="#i-printer"/></svg> ' +
           t('receipt') +
-          '</button> '
+          '</button> ' +
           (num(o.balance) > 0
             ? '<button class="btn amber sm" onclick="payModal(\'' +
               o.id +
