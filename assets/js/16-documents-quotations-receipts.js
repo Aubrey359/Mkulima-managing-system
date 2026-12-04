@@ -178,7 +178,7 @@ function printDoc(orderId, type) {
     no: o.no,
     type: type,
     forName: custName(o.custId),
-    items: o.items.map(function (x) {
+    items: (o.items || []).map(function (x) {
       return { name: x.name, qty: x.qty, price: x.price, amt: x.qty * x.price };
     }),
     sub: num(o.sub) || num(o.total),
@@ -220,7 +220,7 @@ function receiptHTML(o) {
     payL = pay.charAt(0).toUpperCase() + pay.slice(1),
     bal = num(o.balance),
     sw = LANG === 'sw';
-  var rows = o.items
+  var rows = (o.items || [])
     .map(function (x, i) {
       return (
         '<tr style="background:' +

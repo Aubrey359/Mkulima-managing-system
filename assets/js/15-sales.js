@@ -505,7 +505,7 @@ function orderBook() {
     '<label style="display:flex;align-items:center;gap:5px;margin:0;font-weight:600;color:var(--muted)"><input type="checkbox" id="ob_fu" style="width:auto" onchange="applyOrderFilters()"> <svg class="ic"><use href="#i-flag"/></svg> ' +
     t('needfu') +
     '</label>' +
-    "<button class=\"btn blue sm\" onclick=\"exportRows('OrderBook',filteredOrders().map(function(o){return{No:o.no,Date:o.date,Customer:custName(o.custId),Phone:(DB.cust.find(function(c){return c.id===o.custId})||{}).phone||'',TendedBy:empName(o.empId),Communication:o.comm,Items:o.items.map(function(x){return x.name+' x'+x.qty}).join('; '),Subtotal:o.sub,Discount:o.disc,VAT:o.vat,DeliveryFee:(o.delivFee|| (o.deliver&&o.deliver.fee)||0),Total:o.total,Paid:o.paid,Balance:o.balance,Method:o.pay}}))\">" +
+    "<button class=\"btn blue sm\" onclick=\"exportRows('OrderBook',filteredOrders().map(function(o){return{No:o.no,Date:o.date,Customer:custName(o.custId),Phone:(DB.cust.find(function(c){return c.id===o.custId})||{}).phone||'',TendedBy:empName(o.empId),Communication:o.comm,Items:(o.items||[]).map(function(x){return x.name+' x'+x.qty}).join('; '),Subtotal:o.sub,Discount:o.disc,VAT:o.vat,DeliveryFee:(o.delivFee|| (o.deliver&&o.deliver.fee)||0),Total:o.total,Paid:o.paid,Balance:o.balance,Method:o.pay}}))\">" +
     t('export') +
     '</button>' +
     '<button class="btn sm" onclick="printOrderBook()"><svg class="ic"><use href="#i-printer"/></svg> ' +
@@ -570,7 +570,7 @@ function renderOBTable() {
         '<b>' + esc(custName(o.custId)) + '</b><br><small>' + esc((c && c.phone) || '') + '</small>',
         esc(empName(o.empId)),
         esc(o.comm),
-        o.items
+        (o.items || [])
           .map(function (x) {
             return esc(x.name) + ' ×' + x.qty;
           })
@@ -647,7 +647,7 @@ function viewOrder(id) {
     esc(o.comm) +
     '</p>' +
     '<div class="tw"><table><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr>' +
-    o.items
+    (o.items || [])
       .map(function (x) {
         return (
           '<tr><td>' +
@@ -818,7 +818,7 @@ function printOrderBook() {
       custName(o.custId),
       empName(o.empId),
       o.comm,
-      o.items
+      (o.items || [])
         .map(function (x) {
           return x.name + ' x' + x.qty;
         })
