@@ -375,6 +375,9 @@ function rSowList() {
         esc(s.seedCompany || '—'),
         expiryBadge(s.expiry),
         s.status,
+        '<button class="btn gray sm" onclick="editSow(\'' +
+          s.id +
+          '\')">Edit</button> ' +
         (role() !== 'sowing'
           ? '<button class="btn sm" onclick="sowReady(\'' + s.id + '\')">Ready → Stock</button> '
           : '') +
@@ -387,6 +390,71 @@ function rSowList() {
     [t('date') + ' planted', t('variety'), t('qty'), 'Expected', 'Seed Co.', 'Expiry', t('status'), '/'],
     rows
   );
+}
+function editSow(id) {
+  var s = DB.sowing.find(function (x) {
+    return x.id === id;
+  });
+  if (!s) return;
+  openModal(
+    '<h3>Edit sowing</h3><div class="frow">' +
+      '<div><label>Date planted</label><input type="date" id="es_date" value="' +
+      (s.date || today()) +
+      '"></div>' +
+      '<div><label>Variety</label><input id="es_variety" value="' +
+      esc(s.variety || '') +
+      '"></div>' +
+      '<div><label>Qty</label><input type="number" id="es_qty" value="' +
+      (s.qty || 0) +
+      '"></div>' +
+      '<div><label>Unit</label><select id="es_unit"><option' +
+      (s.unit === 'trays' ? ' selected' : '') +
+      '>trays</option><option' +
+      (s.unit === 'seeds' ? ' selected' : '') +
+      '>seeds</option><option' +
+      (s.unit === 'grams' ? ' selected' : '') +
+      '>grams</option></select></div>' +
+      '<div><label>Expected ready</label><input type="date" id="es_ready" value="' +
+      (s.ready || '') +
+      '"></div>' +
+      '<div><label>Seed company</label><input id="es_company" value="' +
+      esc(s.seedCompany || '') +
+      '"></div>' +
+      '<div><label>Expiry</label><input type="date" id="es_expiry" value="' +
+      (s.expiry || '') +
+      '"></div>' +
+      '<div><label>Status</label><select id="es_status"><option' +
+      (s.status === 'Growing' ? ' selected' : '') +
+      '>Growing</option><option' +
+      (s.status !== 'Growing' ? ' selected' : '') +
+      '>' +
+      esc(s.status || 'Growing') +
+      '</option></select></div></div>' +
+      '<label>Notes</label><input id="es_notes" value="' +
+      esc(s.notes || '') +
+      '"><div class="mt"><button class="btn" onclick="saveEditSow(\'' +
+      id +
+      '\')">Save</button> <button class="btn gray" onclick="closeModal()">Close</button></div>'
+  );
+}
+function saveEditSow(id) {
+  var s = DB.sowing.find(function (x) {
+    return x.id === id;
+  });
+  if (!s) return;
+  s.date = document.getElementById('es_date').value;
+  s.variety = document.getElementById('es_variety').value;
+  s.qty = num(document.getElementById('es_qty').value);
+  s.unit = document.getElementById('es_unit').value;
+  s.ready = document.getElementById('es_ready').value;
+  s.seedCompany = document.getElementById('es_company').value;
+  s.expiry = document.getElementById('es_expiry').value;
+  s.notes = document.getElementById('es_notes').value;
+  s.status = document.getElementById('es_status').value;
+  saveDB();
+  closeModal();
+  rSowList();
+  renderCal();
 }
 function sowReady(id) {
   var s = DB.sowing.find(function (x) {
