@@ -61,7 +61,7 @@ function sessionFor(role) {
 }
 const canRead = (r, c) =>
   r === 'loise' ||
-  r === 'sales' ||
+  (r === 'sales' && c !== 'exp') ||
   (r === 'sowing' && ['sowing', 'inv', 'cat', 'bookings', 'prop', '_meta'].includes(c));
 const canWrite = (r, c) =>
   r === 'loise' || r === 'sales' || (r === 'sowing' && ['sowing', 'audit'].includes(c));
@@ -329,7 +329,7 @@ async function handle(route, dev) {
   down.delete('A');
   await sync(A);
   await sync(B);
-  assert.equal(await q(B, () => DB.exp.filter((e) => e.id === 'e1').length), 1, 'offline edit arrived');
+  assert.equal(await q(B, () => DB.exp.filter((e) => e.id === 'e1').length), 0, 'sales cannot see expenses');
   // concurrent edits of different records both survive
   await q(A, () => {
     DB.inv.push({ id: 'i1', name: 'Tray', qty: 5 });

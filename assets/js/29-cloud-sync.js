@@ -79,6 +79,36 @@ function syncWritable(coll, r) {
   r = r || role();
   return r === 'loise' || r === 'sales' || (r === 'sowing' && (coll === 'sowing' || coll === 'audit'));
 }
+// Expenses are Loise-only; other roles must never keep them on the device
+function syncReadable(coll, r) {
+  r = r || role();
+  if (r === 'loise') return true;
+  if (coll === 'exp') return false;
+  if (r === 'sowing') return ['sowing', 'inv', 'cat', 'bookings', 'prop', '_meta'].indexOf(coll) >= 0;
+  return r === 'sales';
+}
+function syncPurgeExpenses() {
+  if (isLoise() || !(DB.exp || []).length) return;
+  var cur = syncFlatten();
+  var keep = DB.exp.filter(function (e) {
+    var k = 'exp|' + e.id;
+    return cur[k] !== SYNC.shadow[k]; // keep unsynced local edits until they upload
+  });
+  if (keep.length === DB.exp.length) return;
+  DB.exp = keep;
+  Object.keys(SYNC.shadow).forEach(function (k) {
+    if (k.indexOf('exp|') !== 0) return;
+    var id = k.slice(4);
+    if (
+      !keep.some(function (e) {
+        return String(e.id) === id;
+      })
+    )
+      delete SYNC.shadow[k];
+  });
+  syncSaveShadow();
+  syncSaveLocal();
+}
 // Counters (receipt numbers etc.) must never go backwards when two devices disagree
 function syncIsCounter(id) {
   return id === 'mpesa' || /^meta\.[A-Z]{2,5}$/.test(id);
@@ -176,6 +206,9 @@ function syncPull() {
   var since = localStorage.getItem(SYNC_LAST_KEY),
     first = !since;
   return syncFetchSince(since).then(function (rows) {
+    rows = rows.filter(function (r) {
+      return syncReadable(r.coll);
+    });
     if (!rows.length) return 0;
     var cur = syncFlatten(),
       changed = 0,
@@ -291,6 +324,7 @@ function syncNow() {
       : syncPush().then(syncPull)
   )
     .then(function (changed) {
+      syncPurgeExpenses();
       SYNC.at = new Date();
       SYNC.err = '';
       syncShow('ok');
