@@ -49,7 +49,7 @@ Anything pushed to `main` goes live on Render automatically, so test with Live S
 
 ## Data and syncing
 
-All data is shared online through Supabase (project **shamba-sokoni**, table `records`), so every phone and computer sees the same records. Each device also keeps a full copy in the browser, so the app keeps working without internet: changes made offline are uploaded automatically when the connection returns. The status next to the user name in the top bar shows **Synced**, **Syncing…**, or **Offline — N changes waiting**; click it to sync immediately.
+All data is shared online through Supabase (project **Mkulima-managing-system**, table `records`), so every phone and computer sees the same records. Each device also keeps a full copy in the browser, so the app keeps working without internet: changes made offline are uploaded automatically when the connection returns. The status next to the user name in the top bar shows **Synced**, **Syncing…**, **Offline — N changes waiting** (this device has no internet), or **Server not responding — N changes waiting** (the device is online but the server did not answer, e.g. a paused project); click it to sync immediately.
 
 - Changes are uploaded a moment after each save and other devices' changes are downloaded every 20 seconds.
 - If two devices edit *different* records they both keep their changes. If they edit the *same* record at the same time, the last one to upload wins.
@@ -78,7 +78,7 @@ A second workflow (`.github/workflows/keepalive.yml`) runs every 3 hours: it run
 
 ### Database and Edge Functions deploy themselves
 
-SQL in `supabase/migrations/` is applied to the live database and the Functions in `supabase/functions/` are redeployed automatically. When either is pushed to `main`, the **Deploy Supabase changes** workflow (`.github/workflows/supabase-deploy.yml`) runs `supabase db push` and `supabase functions deploy` against project `shamba-sokoni`, so nothing has to be pasted into the Supabase dashboard or deployed by hand.
+SQL in `supabase/migrations/` is applied to the live database and the Functions in `supabase/functions/` are redeployed automatically. When either is pushed to `main`, the **Deploy Supabase changes** workflow (`.github/workflows/supabase-deploy.yml`) runs `supabase db push` and `supabase functions deploy` against project `Mkulima-managing-system`, so nothing has to be pasted into the Supabase dashboard or deployed by hand.
 
 To change the database, add `supabase/migrations/<YYYYMMDDHHMMSS>_<short_name>.sql` (same naming style as the existing files) and push it to `main`. Files that already ran are skipped, so only new ones are applied. A red run means the SQL failed: nothing after it is applied, so fix the file and push again. Run `npx supabase db push --remote --dry-run` first to see what would change without applying it.
 

@@ -4,7 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const PAGE = 'file://' + path.resolve(__dirname, '../index.html'),
-  SBU = 'https://ydorittbbchiywpgjvel.supabase.co';
+  SBU = 'https://mjatmntwndeokmfqxhft.supabase.co';
 const SBJS = fs.readFileSync(require.resolve('@supabase/supabase-js/dist/umd/supabase.js'), 'utf8');
 // ---- fake server ----
 const users = {

@@ -51,7 +51,14 @@ function backToRoles() {
   document.getElementById('lgStepRole').style.display = 'block';
   document.getElementById('loginErr').textContent = '';
 }
-var NO_NET = 'No internet connection — connect to the internet to sign in.';
+var NO_NET = 'This device is offline — connect to the internet and try again.';
+var NO_SERVER =
+  'Cannot reach the server — check your internet connection. If the internet works, the server may be paused; try again shortly.';
+// A failed fetch can mean two different things: the phone has no internet, or the phone is
+// online and the server did not answer (paused, down or blocked). Say which one it is.
+function noConnMsg() {
+  return navigator.onLine === false ? NO_NET : NO_SERVER;
+}
 function netErr(e) {
   return !e || /fetch|network|load failed|timed? ?out/i.test(e.message || String(e));
 }
@@ -59,7 +66,7 @@ function openSignIn(r) {
   var le = document.getElementById('loginErr');
   pendingRole = null;
   if (!sbInit()) {
-    le.textContent = NO_NET;
+    le.textContent = noConnMsg();
     return;
   }
   le.textContent = 'Signing in…';
@@ -70,7 +77,7 @@ function openSignIn(r) {
         sndWarn();
         le.textContent =
           res.error && res.error.status !== 400 && netErr(res.error)
-            ? 'Cannot reach the server — check the internet connection'
+            ? noConnMsg()
             : 'Could not open ' + ROLES[r].label + ' — please tell the office';
         return;
       }
@@ -78,7 +85,7 @@ function openSignIn(r) {
       finishLogin(r);
     },
     function () {
-      le.textContent = 'Cannot reach the server — check the internet connection';
+      le.textContent = noConnMsg();
     }
   );
 }
@@ -90,7 +97,7 @@ function submitPass() {
     le = document.getElementById('loginErr');
   if (!p) return;
   if (!sbInit()) {
-    le.textContent = NO_NET;
+    le.textContent = noConnMsg();
     return;
   }
   le.textContent = 'Signing in…';
@@ -100,7 +107,7 @@ function submitPass() {
         sndWarn();
         le.textContent =
           res.error && res.error.status !== 400 && netErr(res.error)
-            ? 'Cannot reach the server — check the internet connection'
+            ? noConnMsg()
             : LANG === 'sw'
               ? t('wrongpass')
               : 'Wrong password — please try again';
@@ -121,7 +128,7 @@ function submitPass() {
       finishLogin(r);
     },
     function () {
-      le.textContent = 'Cannot reach the server — check the internet connection';
+      le.textContent = noConnMsg();
     }
   );
 }
@@ -166,9 +173,7 @@ function submitNewPw() {
       },
       function (e) {
         sndWarn();
-        le.textContent = netErr(e)
-          ? 'Cannot reach the server — check the internet connection'
-          : e.message || 'Could not save the password';
+        le.textContent = netErr(e) ? noConnMsg() : e.message || 'Could not save the password';
       }
     );
 }
@@ -194,7 +199,7 @@ function changePwFromSettings() {
     return;
   }
   if (!sbInit()) {
-    alert(NO_NET);
+    alert(noConnMsg());
     return;
   }
   SB.rpc('set_role_password', { target_role: r, new_password: p1 })
@@ -207,7 +212,7 @@ function changePwFromSettings() {
       alert('Password updated for ' + ROLES[r].label + '. Use the new password on every device from now on.');
     })
     .catch(function (e) {
-      alert(netErr(e) ? NO_NET : 'Could not change the password: ' + (e.message || e));
+      alert(netErr(e) ? noConnMsg() : 'Could not change the password: ' + (e.message || e));
     });
 }
 function logout() {

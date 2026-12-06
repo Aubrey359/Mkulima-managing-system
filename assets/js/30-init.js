@@ -13,10 +13,11 @@ function bootSession() {
     if (saved && ROLES[saved.role]) {
       session = saved;
       enterApp();
-      syncShow('offline');
+      // No internet on this device, or the device is online but the server did not answer
+      syncShow(navigator.onLine === false ? 'offline' : 'neterr');
     } else {
       localStorage.removeItem(SES_KEY);
-      if (!SB || navigator.onLine === false) document.getElementById('loginErr').textContent = NO_NET;
+      document.getElementById('loginErr').textContent = noConnMsg();
     }
   };
   if (!sbInit()) {

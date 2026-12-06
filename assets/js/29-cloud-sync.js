@@ -4,8 +4,8 @@
  other devices' changes downloaded every few seconds when online.
  SYNC.shadow remembers the last version of each record known to be on the server, so
  comparing it with DB tells us exactly what changed locally. */
-var SB_URL = 'https://ydorittbbchiywpgjvel.supabase.co',
-  SB_KEY = 'sb_publishable_kxLESJMSPyUZ33y1caeKwQ_znRXLmh4';
+var SB_URL = 'https://mjatmntwndeokmfqxhft.supabase.co',
+  SB_KEY = 'sb_publishable_gAvM3mxq1HaiuUhgWgKuyA_GpAZDLOn';
 var ROLE_EMAIL = {
   loise: 'loise@mkulima.example.com',
   sales: 'sales@mkulima.example.com',
@@ -333,7 +333,8 @@ function syncNow() {
     })
     .catch(function (e) {
       SYNC.err = (e && e.message) || String(e);
-      syncShow(navigator.onLine === false || netErr(e) ? 'offline' : 'err');
+      // Phone offline is not the same problem as the phone being online and the server silent
+      syncShow(navigator.onLine === false ? 'offline' : netErr(e) ? 'neterr' : 'err');
     })
     .then(function () {
       SYNC.busy = false;
@@ -400,16 +401,26 @@ function syncShow(st) {
   if (!el) return;
   var n = st === 'ok' || st === 'busy' ? 0 : syncPendingKeys().length,
     tm = SYNC.at ? SYNC.at.toTimeString().slice(0, 5) : '';
+  var waiting = n ? ' — ' + n + ' change' + (n > 1 ? 's' : '') + ' waiting' : '';
   var txt =
     st === 'busy'
       ? 'Syncing…'
       : st === 'ok'
         ? 'Synced ' + tm
-        : st === 'offline' || !SB
-          ? 'Offline' + (n ? ' — ' + n + ' change' + (n > 1 ? 's' : '') + ' waiting' : '')
-          : 'Sync problem' + (n ? ' — ' + n + ' waiting' : '');
+        : st === 'offline'
+          ? 'Offline' + waiting
+          : st === 'neterr'
+            ? 'Server not responding' + waiting
+            : 'Sync problem' + waiting;
   el.textContent = txt;
-  el.title = st === 'err' ? SYNC.err + ' — click to retry' : 'Click to sync now';
+  el.title =
+    st === 'err'
+      ? SYNC.err + ' — click to retry'
+      : st === 'neterr'
+        ? 'This device is online but the server did not answer (it may be paused). Changes stay saved here — click to retry.'
+        : st === 'offline'
+          ? 'This device has no internet. Changes stay saved here and upload when the connection returns.'
+          : 'Click to sync now';
   el.style.color =
     st === 'ok'
       ? 'var(--green2)'

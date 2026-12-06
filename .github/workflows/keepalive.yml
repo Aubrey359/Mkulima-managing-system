@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
 
 env:
-  SB_REF: ydorittbbchiywpgjvel
-  SB_URL: https://ydorittbbchiywpgjvel.supabase.co
-  SB_KEY: sb_publishable_kxLESJMSPyUZ33y1caeKwQ_znRXLmh4
+  SB_REF: mjatmntwndeokmfqxhft
+  SB_URL: https://mjatmntwndeokmfqxhft.supabase.co
+  SB_KEY: sb_publishable_gAvM3mxq1HaiuUhgWgKuyA_GpAZDLOn
 
 jobs:
   keepalive:

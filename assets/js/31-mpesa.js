@@ -6,6 +6,14 @@
  from the customer's confirmation SMS instead. */
 var MPESA = { poll: null, id: null, started: 0, onPaid: null, lastQuery: 0 };
 var MPESA_WAIT_MS = 120000;
+// Keep "this phone has no internet" apart from "the phone is online but the server is not answering"
+var MPESA_OFFLINE =
+  'No internet on this device — M-Pesa requests need internet. You can type the code from the customer’s SMS instead.';
+var MPESA_NO_SERVER =
+  'Cannot reach the M-Pesa server — check your internet connection. If the internet works, the server may be paused; try again shortly. You can type the code from the customer’s SMS instead.';
+function mpesaNetMsg() {
+  return navigator.onLine === false ? MPESA_OFFLINE : MPESA_NO_SERVER;
+}
 
 // 0712 345 678 / +254712345678 / 712345678 -> 254712345678 (same rule as the server)
 function mpesaPhone(raw) {
@@ -24,8 +32,7 @@ function mpesaCodeOk(code) {
 }
 function mpesaErr(e) {
   var m = (e && (e.message || e.error)) || String(e || '');
-  if (netErr(e) && !/M-Pesa/.test(m))
-    return 'No internet connection — M-Pesa requests need internet. You can type the code from the customer’s SMS instead.';
+  if (netErr(e) && !/M-Pesa/.test(m)) return mpesaNetMsg();
   return m;
 }
 // Supabase returns function errors inside a Response; read the JSON message out of it
@@ -49,9 +56,7 @@ function mpesaInvoke(body) {
 /* Ask the customer to pay. opts: { phone, amount, ref, onPaid(receipt, amount, paymentId) } */
 function mpesaRequest(opts) {
   if (!sbInit() || !navigator.onLine) {
-    alert(
-      'No internet connection — M-Pesa requests need internet. Type the M-Pesa code from the customer’s SMS instead.'
-    );
+    alert(mpesaNetMsg());
     return;
   }
   MPESA.onPaid = opts.onPaid;
@@ -311,7 +316,10 @@ function mpsLoad() {
   var el = document.getElementById('mps_status');
   if (!el) return;
   if (!sbInit() || !navigator.onLine) {
-    el.textContent = 'Connect to the internet to see or change M-Pesa settings.';
+    el.textContent =
+      navigator.onLine === false
+        ? 'No internet on this device — connect to see or change M-Pesa settings.'
+        : 'Cannot reach the server — check your internet connection, then try again.';
     return;
   }
   SB.rpc('mpesa_status').then(function (res) {
@@ -334,7 +342,7 @@ function mpsLoad() {
   });
 }
 function mpsSave() {
-  if (!sbInit()) return alert(NO_NET);
+  if (!sbInit()) return alert(noConnMsg());
   var v = function (id) {
     return (document.getElementById(id).value || '').trim();
   };
