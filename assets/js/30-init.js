@@ -54,6 +54,8 @@ bootSession();
 // Keep a copy of the app on this device so it opens without internet (only on a web address, not a local file)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=6', { updateViaCache: 'none' })
+      .then(function (reg) { try { reg.update(); } catch (e) {} })
+      .catch(function () {});
   });
 }
