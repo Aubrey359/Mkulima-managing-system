@@ -73,13 +73,11 @@ function manToday() {
 }
 function manShift(n) {
   if (MAN.mode === 'day') {
-    var d = new Date(MAN.day + 'T00:00:00');
-    d.setDate(d.getDate() + n);
-    MAN.day = d.toISOString().slice(0, 10);
+    MAN.day = addDays(MAN.day, n);
   } else {
     var p = MAN.month.split('-'),
-      d2 = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1);
-    MAN.month = d2.getFullYear() + '-' + String(d2.getMonth() + 1).padStart(2, '0');
+      d2 = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1 + n, 1));
+    MAN.month = d2.getUTCFullYear() + '-' + String(d2.getUTCMonth() + 1).padStart(2, '0');
   }
   rMan();
 }

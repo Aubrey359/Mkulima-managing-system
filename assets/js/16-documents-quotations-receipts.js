@@ -136,8 +136,8 @@ function saveDoc() {
     tot = linked.total;
     if (forName === '—') forName = custName(linked.custId);
   }
-  var vd = new Date(document.getElementById('d_date').value);
-  vd.setDate(vd.getDate() + num(document.getElementById('d_valid').value || 14));
+  var vd = utcDay(document.getElementById('d_date').value);
+  vd.setUTCDate(vd.getUTCDate() + num(document.getElementById('d_valid').value || 14));
   var d = {
     id: uid(),
     no: nextNo(type === 'Local Purchase Order' ? 'LPO' : type.slice(0, 3).toUpperCase()),

@@ -492,7 +492,18 @@ function num(n) {
   return Number(n) || 0;
 }
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date());
+}
+// Add n days to a YYYY-MM-DD date string, independent of the device timezone.
+function addDays(s, n) {
+  var d = utcDay(s || today());
+  d.setUTCDate(d.getUTCDate() + (n || 0));
+  return d.toISOString().slice(0, 10);
+}
+// Parse a YYYY-MM-DD string as a UTC midnight Date (device-timezone independent).
+function utcDay(s) {
+  var p = String(s || today()).split('-');
+  return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
 }
 function monthOf(d) {
   return String(d || '').slice(0, 7);
@@ -583,7 +594,7 @@ function printHTML(html, cls) {
     '<p style="margin-top:10px;font-size:10px;color:#666">' +
     t('printed') +
     ': ' +
-    new Date().toLocaleString() +
+    new Date().toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }) +
     ' · ' +
     t('by') +
     ': ' +
@@ -700,7 +711,7 @@ function exportRows(name, rows) {
         rows.length +
           (rows.length === 1 ? ' record' : ' records') +
           '  ·  ' +
-          new Date().toLocaleString('en-KE') +
+          new Date().toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }) +
           (who ? '  ·  ' + who : '')
       ),
       14,

@@ -4,7 +4,7 @@ function remDays() {
   return n >= 0 && n <= 30 ? n : 3;
 }
 function daysTo(ds) {
-  return Math.round((new Date(ds + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 86400000);
+  return Math.round((utcDay(ds) - utcDay(today())) / 86400000);
 }
 function dueTxt(n) {
   return n < 0

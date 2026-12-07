@@ -136,6 +136,9 @@ function rSet() {
     '<div class="card"><h3><svg class="ic"><use href="#i-save"/></svg> Backup / Restore</h3><p style="font-size:13px;color:var(--muted);margin-bottom:10px">Auto-saves every change + rolling cloud copy (10 daily snapshots kept on this device). Download monthly too.</p>' +
     '<div class="rowflex"><button class="btn blue" onclick="backup()"><svg class="ic"><use href="#i-download"/></svg> Backup (Excel + JSON)</button>' +
     '<label class="btn gray" style="cursor:pointer"><svg class="ic"><use href="#i-upload"/></svg> Restore<input type="file" accept=".json,.xlsx,.xls,.csv" style="display:none" onchange="restore(this)"></label></div>' +
+    (isLoise()
+      ? '<div class="mt"><button class="btn" onclick="fullResync()"><svg class="ic"><use href="#i-download"/></svg> Re-sync all data from server</button><p style="font-size:12px;color:var(--muted);margin-top:6px">Pulls every record from the server, in case some are missing on this device.</p></div>'
+      : '') +
     '<div class="mt"><label>Idle ' +
     (LANG === 'sw' ? 'muda' : 'timeout') +
     ' (min)</label><input type="number" id="idle_min" value="' +
@@ -224,7 +227,7 @@ function rAuditList() {
     })
     .slice(0, 300)
     .map(function (a) {
-      return [new Date(a.date).toLocaleString(), esc(a.user), esc(a.role || ''), esc(a.action)];
+      return [new Date(a.date).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }), esc(a.user), esc(a.role || ''), esc(a.action)];
     });
   var el = document.getElementById('au_tbl');
   if (el) el.innerHTML = tbl(['When', 'User', 'Role', 'Action'], rows);
@@ -234,7 +237,7 @@ function printAudit() {
     .slice()
     .reverse()
     .map(function (a) {
-      return [new Date(a.date).toLocaleString(), esc(a.user), esc(a.role || ''), esc(a.action)];
+      return [new Date(a.date).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }), esc(a.user), esc(a.role || ''), esc(a.action)];
     });
   printHTML('<h2>Audit Trail — ' + today() + '</h2>' + tbl(['When', 'User', 'Role', 'Action'], rows));
 }
@@ -485,18 +488,12 @@ function doLoadDemo() {
     return uid() + (cnt++).toString(36);
   }
   function dAgo(n) {
-    var d = new Date();
-    d.setDate(d.getDate() - n);
-    return d.toISOString().slice(0, 10);
+    return addDays(today(), -n);
   }
   function dAhead(n) {
     return dAgo(-n);
   }
-  function addDays(s, n) {
-    var d = new Date(s + 'T00:00:00');
-    d.setDate(d.getDate() + n);
-    return d.toISOString().slice(0, 10);
-  }
+
   /* stock */
   var invRows = [
     ['Tomato Seedlings — Zara F1', 'Seedlings', 1200, 'pcs', 4],
@@ -894,7 +891,7 @@ function doLoadDemo() {
   /* attendance — last 12 days */
   for (var dd = 0; dd < 12; dd++) {
     var day = dAgo(dd);
-    if (new Date(day + 'T00:00:00').getDay() === 0) continue;
+    if (new Date(day + 'T00:00:00Z').getUTCDay() === 0) continue;
     E.forEach(function (e) {
       var r = rnd();
       if (r < 0.08) DB.att.push({ id: id(), empId: e.id, date: day, status: 'Absent', in: '—', out: '—' });

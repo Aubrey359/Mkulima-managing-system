@@ -218,9 +218,9 @@ function drawCharts() {
     inc = [],
     exp = [];
   for (var i = 5; i >= 0; i--) {
-    var d = new Date();
-    d.setMonth(d.getMonth() - i);
-    var mk = d.toISOString().slice(0, 7);
+    var tp = today().split('-');
+    var d = new Date(Date.UTC(+tp[0], +tp[1] - 1 - i, 1));
+    var mk = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
     months.push(mk);
     inc.push(
       DB.orders

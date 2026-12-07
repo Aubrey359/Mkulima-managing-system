@@ -148,8 +148,8 @@ function shiftMonth(inputId, delta, cb) {
   var el = document.getElementById(inputId);
   var v = el.value || today().slice(0, 7);
   var parts = v.split('-');
-  var d = new Date(Number(parts[0]), Number(parts[1]) - 1 + delta, 1);
-  el.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  var d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1 + delta, 1));
+  el.value = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
   if (cb) cb();
 }
 function calEvents(ds) {
@@ -231,18 +231,18 @@ function calEvents(ds) {
 }
 function renderCal() {
   var m = document.getElementById('cal_m').value;
-  var dt = new Date(m + '-01T00:00:00');
-  var y = dt.getFullYear(),
-    mo = dt.getMonth();
-  var first = new Date(y, mo, 1).getDay();
-  var days = new Date(y, mo + 1, 0).getDate();
+  var dt = new Date(m + '-01T00:00:00Z');
+  var y = dt.getUTCFullYear(),
+    mo = dt.getUTCMonth();
+  var first = new Date(Date.UTC(y, mo, 1)).getUTCDay();
+  var days = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
   var dows =
     LANG === 'sw'
       ? ['Jpi', 'Jtt', 'Jnn', 'Jtn', 'Alh', 'Iju', 'Jmo']
       : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var total = 0;
   for (var q = 1; q <= days; q++) total += calEvents(m + '-' + String(q).padStart(2, '0')).length;
-  var title = dt.toLocaleDateString(LANG === 'sw' ? 'sw-KE' : 'en-KE', { month: 'long', year: 'numeric' });
+      var title = dt.toLocaleDateString(LANG === 'sw' ? 'sw-KE' : 'en-KE', { timeZone: 'UTC', month: 'long', year: 'numeric' });
   var h =
     '<div class="calHead"><div class="calMonth">' +
     esc(title) +
@@ -264,7 +264,7 @@ function renderCal() {
   for (var dd = 1; dd <= days; dd++) {
     var ds = m + '-' + String(dd).padStart(2, '0');
     var ev = calEvents(ds);
-    var dow = new Date(y, mo, dd).getDay(),
+    var dow = new Date(Date.UTC(y, mo, dd)).getUTCDay(),
       wk = dow === 0 || dow === 6;
     var shown = ev
       .slice(0, 2)
@@ -309,10 +309,10 @@ function renderCal() {
 }
 function dayInfo(ds) {
   var ev = calEvents(ds);
-  var d = new Date(ds + 'T00:00:00');
+  var d = utcDay(ds);
   var h =
     '<h3><svg class="ic"><use href="#i-calendar"/></svg> ' +
-    d.toLocaleDateString('en-KE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
+    d.toLocaleDateString('en-KE', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
     '</h3>';
   h += ev.length
     ? ev
@@ -353,7 +353,7 @@ function dayInfo(ds) {
 }
 function expiryBadge(exp) {
   if (!exp) return '—';
-  var d = (new Date(exp) - new Date(today())) / 86400000;
+  var d = (utcDay(exp) - utcDay(today())) / 86400000;
   if (d < 0)
     return '<span class="badge r"><svg class="ic"><use href="#i-alert"/></svg> Expired ' + exp + '</span>';
   if (d <= 14)

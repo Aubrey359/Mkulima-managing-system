@@ -202,6 +202,23 @@ function syncFetchSince(since) {
   return page(0);
 }
 
+function fullResync() {
+  if (!SB || !session) { alert(noConnMsg ? noConnMsg() : 'Not signed in'); return; }
+  syncPush()
+    .catch(function () {})
+    .then(function () {
+      localStorage.removeItem(SYNC_LAST_KEY);
+      return syncPull();
+    })
+    .then(function (n) {
+      alert('Re-synced ' + (n || 0) + ' records from the server.');
+      if (typeof rSet === 'function') rSet();
+      if (typeof syncRefreshView === 'function') syncRefreshView();
+    })
+    .catch(function (e) {
+      alert((typeof netErr === 'function' && netErr(e)) ? noConnMsg() : (e.message || e));
+    });
+}
 function syncPull() {
   var since = localStorage.getItem(SYNC_LAST_KEY),
     first = !since;

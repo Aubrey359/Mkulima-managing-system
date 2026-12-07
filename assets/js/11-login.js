@@ -181,6 +181,8 @@ function submitNewPw() {
 function finishLogin(r, note) {
   var prev = localStorage.getItem(SYNC_ROLE_KEY);
   if (prev && prev !== r && !syncPendingKeys(prev).length) syncWipeLocal();
+  // Loise must see every record: force a full pull on (re)login.
+  if (r === 'loise') localStorage.removeItem(SYNC_LAST_KEY);
   localStorage.setItem(SYNC_ROLE_KEY, r);
   session = sessFor(r);
   localStorage.setItem(SES_KEY, JSON.stringify(session));
