@@ -2016,6 +2016,13 @@ summary {
 .tw table {
   min-width: max-content;
 }
+/* Grid cells default to min-width:auto, so a wide table inside one stretches the
+   column (and the whole page) past the phone screen instead of scrolling in its .tw box */
+.frow > *,
+.grid > *,
+.card {
+  min-width: 0;
+}
 img,
 svg {
   max-width: 100%;
