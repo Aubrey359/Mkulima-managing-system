@@ -24,8 +24,12 @@ function bootSession() {
     offline();
     return;
   }
+  var _sessTimeout = setTimeout(function () {
+    if (!session) offline();
+  }, 6000);
   SB.auth.getSession().then(
     function (res) {
+      clearTimeout(_sessTimeout);
       var s = res && res.data && res.data.session,
         u = s && s.user,
         r = u && (u.app_metadata || {}).role;
@@ -42,6 +46,7 @@ function bootSession() {
       else localStorage.removeItem(SES_KEY);
     },
     function () {
+      clearTimeout(_sessTimeout);
       if (!session) offline();
     }
   );
@@ -54,7 +59,7 @@ bootSession();
 // Keep a copy of the app on this device so it opens without internet (only on a web address, not a local file)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=6', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('sw.js?v=7', { updateViaCache: 'none' })
       .then(function (reg) { try { reg.update(); } catch (e) {} })
       .catch(function () {});
   });
