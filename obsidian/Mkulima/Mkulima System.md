@@ -17,6 +17,7 @@ Mkulima Mdogo Seedlings management app. Live at [mkulimaseedlings.store](https:/
 - **Cloud sessions** use the personal environment `mkulima-managing-system`, which can reach the Supabase project directly.
 
 ## Notes
+- [[Updates]]: every change, newest first
 - [[2026-12 Data Restore]]: old project deleted, records restored from the 6 Dec backup
 - [[2026-12 Phone Layout Fix]]: pages running off the side of phone screens
 - [[2026-12 Products, Receipts and SeedPro]]: catalogue clean-up, receipt editing, welcome card, SeedPro page

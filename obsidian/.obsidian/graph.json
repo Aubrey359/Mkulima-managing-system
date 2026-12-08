@@ -48,6 +48,13 @@
         "a": 1,
         "rgb": 10179040
       }
+    },
+    {
+      "query": "tag:#changelog",
+      "color": {
+        "a": 1,
+        "rgb": 15911244
+      }
     }
   ],
   "collapse-display": false,
