@@ -79,7 +79,7 @@ var SW = {
   method: 'Njia',
   confirmed: 'Imethibitishwa',
   tended: 'Aliyehudumia',
-  communicated: 'Alivyowasiliana',
+  communicated: 'Kupitia',
   lastbought: 'Alinunua Mwisho',
   password: 'Nenosiri',
   expenses: 'Matumizi',

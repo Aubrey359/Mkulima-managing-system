@@ -96,7 +96,7 @@ function orderForm() {
     '<div><label>M-Pesa code</label><input id="o_mref" class="upcase" placeholder="e.g. SJK4ABC123"></div>' +
     '<div class="mpReq" style="display:none"><label>&nbsp;</label><button class="btn" type="button" onclick="oMpesaRequest()"><svg class="ic"><use href="#i-phone"/></svg> Request M-Pesa payment</button></div>' +
     '<div><label>&nbsp;</label><div id="o_mok" style="font-size:13px;color:var(--green2);font-weight:600;padding-top:10px"></div></div></div>' +
-    '<div class="frow"><div><label><svg class="ic"><use href="#i-truck"/></svg> Handover (pick-up or delivery)</label><select id="o_hand" onchange="oHandToggle()" style="font-weight:700"><option value="now">Taken now (pick-up)</option><option value="later">Deliver later</option></select><div style="font-size:11px;color:var(--muted);margin-top:4px">Choose \"Deliver later\" to enter the delivery destination and delivery price.</div></div><div id="o_dwrap" style="display:none"><label>Delivery date</label><input type="date" id="o_ddate" value="' +
+    '<div class="frow"><div><label><svg class="ic"><use href="#i-truck"/></svg> Handover (pick-up or delivery)</label><select id="o_hand" onchange="oHandToggle()" style="font-weight:700"><option value="now">Taken now (pick-up)</option><option value="later">Deliver later</option><option value="done">Already delivered</option></select><div style="font-size:11px;color:var(--muted);margin-top:4px">Choose \"Deliver later\" for a delivery still to be made, or \"Already delivered\" if it has already gone. Both take the destination and delivery price.</div></div><div id="o_dwrap" style="display:none"><label id="o_dlabel">Delivery date</label><input type="date" id="o_ddate" value="' +
     today() +
     '"></div><div id="o_awrap" style="display:none"><label>Delivery destination (address)</label><input id="o_daddr" list="o_daddr_dl" placeholder="Where to deliver?">' +
     afDatalist('loc', 'o_daddr_dl') +
@@ -410,7 +410,8 @@ function saveOrder() {
   var vat = document.getElementById('o_vat').checked ? Math.round((sub - disc) * 0.16 * 100) / 100 : 0;
   var delivFee = 0;
   var df = document.getElementById('o_deliv');
-  if (df && document.getElementById('o_hand') && document.getElementById('o_hand').value === 'later') delivFee = num(df.value);
+  var hand = document.getElementById('o_hand') ? document.getElementById('o_hand').value : 'now';
+  if (df && hand !== 'now') delivFee = num(df.value);
   var total = sub - disc + vat + delivFee,
     paid = num(document.getElementById('o_paid').value);
   var pay = document.getElementById('o_pay').value;
@@ -466,13 +467,15 @@ function saveOrder() {
     .join(', ');
   c.lastDate = o.date;
   c.lastMethod = pay;
-  if (document.getElementById('o_hand') && document.getElementById('o_hand').value === 'later') {
+  if (hand !== 'now') {
     o.deliver = {
       date: document.getElementById('o_ddate').value || today(),
       addr: document.getElementById('o_daddr').value,
       fee: delivFee,
-      done: false
+      done: hand === 'done'
     };
+    // Already delivered: it went on the date entered
+    if (hand === 'done') o.deliver.doneOn = o.deliver.date;
     afTrack('loc', o.deliver.addr);
   }
   if (paid > 0)

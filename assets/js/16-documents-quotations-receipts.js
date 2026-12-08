@@ -239,10 +239,8 @@ function receiptHTML(o) {
       );
     })
     .join('');
-  var _stamp = num(o.balance) <= 0 ? (LANG === 'sw' ? 'IMELIPWA' : 'PAID') : (LANG === 'sw' ? 'DENI' : 'CREDIT');
   return (
     '<div class="rcWrap">' +
-    '<div class="wm" style="color:rgba(20,83,45,0.12)">' + _stamp + '</div>' +
     '<div style="background:#14532d;color:#fff;padding:14px 18px"><table style="width:100%"><tr><td style="color:#fff"><table style="width:auto"><tr><td style="padding:0 10px 0 0"><span style="background:#fff;border-radius:50%;padding:5px;display:inline-flex;box-shadow:0 1px 4px rgba(0,0,0,.35)"><img src="' +
     LOGO_ICON +
     '" style="width:44px;height:44px;display:block"></span></td><td style="color:#fff"><div style="font-size:21px;font-weight:800;letter-spacing:.4px">' +
@@ -365,13 +363,11 @@ function receiptHTML(o) {
       ? '<div style="font-size:11.5px;margin-top:6px">' + t('notes') + ': ' + esc(o.notes) + '</div>'
       : '') +
     '</div>' +
-    '<div style="padding:0 18px 12px"><table style="width:100%"><tr><td style="width:46%;padding-top:22px;border-top:1px solid #333;font-size:11px">' +
+    '<div style="padding:4px 18px 12px;font-size:11px">' +
     t('tended') +
     ': ' +
     (o.empId ? esc(empName(o.empId)) : '&nbsp;') +
-    '</td><td style="width:8%"></td><td style="padding-top:22px;border-top:1px solid #333;font-size:11px">' +
-    (sw ? 'Sahihi ya mteja' : 'Customer signature') +
-    '</td></tr></table></div>' +
+    '</div>' +
     '<div style="background:#14532d;color:#fff;text-align:center;padding:9px;font-size:12.5px"><b>' +
     (sw ? 'Karibu tena!' : 'Thank you — Karibu tena!') +
     '</b> · <i>' +
@@ -476,17 +472,18 @@ function docPrint(d) {
         esc(d.comm || '—') +
         '</p>';
   }
-  body +=
-    '<div style="margin-top:45px;display:flex;justify-content:space-between"><div>Stamp:<br><br>____________________</div><div>' +
-    t('prepared') +
-    ' ' +
-    esc((session ? session.u : '') || '') +
-    '<br><br>____________________</div></div>';
+  if (d.type !== 'Receipt')
+    body +=
+      '<div style="margin-top:45px;display:flex;justify-content:space-between"><div>Stamp:<br><br>____________________</div><div>' +
+      t('prepared') +
+      ' ' +
+      esc((session ? session.u : '') || '') +
+      '<br><br>____________________</div></div>';
   var _dbal = d.balance !== undefined ? num(d.balance) : num(d.total) - num(d.paid);
   var _wm = '';
   if (/quotation/i.test(d.type || '')) _wm = LANG === 'sw' ? 'Nukuu' : 'QUOTATION';
   else if (/delivery/i.test(d.type || '')) _wm = LANG === 'sw' ? 'USAFIRISHAJI' : 'DELIVERY';
-  else if (/receipt|invoice/i.test(d.type || '')) _wm = _dbal <= 0 ? (LANG === 'sw' ? 'IMELIPWA' : 'PAID') : (LANG === 'sw' ? 'DENI' : 'CREDIT');
+  else if (/invoice/i.test(d.type || '')) _wm = _dbal <= 0 ? (LANG === 'sw' ? 'IMELIPWA' : 'PAID') : (LANG === 'sw' ? 'DENI' : 'CREDIT');
   if (_wm) body = '<div class="wm" style="color:rgba(20,83,45,0.10)">' + _wm + '</div>' + body;
   printHTML(body);
 }

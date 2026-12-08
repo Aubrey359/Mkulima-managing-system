@@ -5,7 +5,10 @@ function bTypeToggle() {
   if (del && typeof bCustAuto === 'function') bCustAuto();
 }
 function oHandToggle() {
-  var l = document.getElementById('o_hand').value === 'later';
+  var hv = document.getElementById('o_hand').value,
+    l = hv !== 'now';
+  var dl = document.getElementById('o_dlabel');
+  if (dl) dl.textContent = hv === 'done' ? 'Date delivered' : 'Delivery date';
   document.getElementById('o_dwrap').style.display = l ? '' : 'none';
   document.getElementById('o_awrap').style.display = l ? '' : 'none';
   document.getElementById('o_fwrap').style.display = l ? '' : 'none';

@@ -79,7 +79,7 @@ var EN = {
   cash: 'Cash',
   chart: 'Chart',
   close: 'Close',
-  communicated: 'Contacted via',
+  communicated: 'Via',
   contact: 'Contact',
   credit: 'Credit',
   crop: 'Crop',

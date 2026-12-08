@@ -8,9 +8,23 @@ function propClients() {
     return c.custType === 'Propagates own seeds' || ids[c.id];
   });
 }
+// Fee for one variety row. A blank or zero rate counts as KES 1, the same as when the job is saved.
+function propLine(qty, rate) {
+  return num(qty) * (num(rate) || 1);
+}
+// Totals for every variety row (the first row and each added with + Variety)
 function propCalc() {
-  document.getElementById('pj_total').value =
-    num(document.getElementById('pj_qty').value) * num(document.getElementById('pj_rate').value);
+  var total = propLine(document.getElementById('pj_qty').value, document.getElementById('pj_rate').value);
+  var line1 = document.getElementById('pj_line1');
+  if (line1) line1.value = total;
+  document.querySelectorAll('.pj-extra-row').forEach(function (r) {
+    var a = propLine(r.querySelector('.pj_qty').value, r.querySelector('.pj_rate').value);
+    r.querySelector('.pj_line').value = a;
+    total += a;
+  });
+  document.getElementById('pj_total').value = total;
+  var bal = document.getElementById('pj_bal');
+  if (bal) bal.value = total - num(document.getElementById('pj_paid').value);
 }
 function propBadge(s) {
   return '<span class="badge ' + (s === 'Collected' ? 'g' : s === 'Ready' ? 'b' : 'a') + '">' + s + '</span>';
@@ -54,7 +68,8 @@ function rProp() {
     afDatalist('seedcompany', 'pj_src_dl') +
     '</div><div><label>Seed expiry</label><input type="date" id="pj_exp"></div></div>' +
     '<div class="mt"><button type="button" class="btn gray sm" onclick="propAddItem()">+ Variety</button></div><div id="pj_items"></div>' +
-    '<div class="frow"><div><label>Seedlings quantity</label><input type="number" id="pj_qty" value="0" oninput="propCalc()"></div><div><label>Fee per seedling (KES)</label><input type="number" step="0.5" id="pj_rate" value="1" oninput="propCalc()"></div><div><label>Total fee</label><input id="pj_total" readonly value="0"></div><div><label>Paid now</label><input type="number" id="pj_paid" value="0"></div></div>' +
+    '<div class="frow"><div><label>Seedlings quantity</label><input type="number" id="pj_qty" value="0" oninput="propCalc()"></div><div><label>Fee per seedling (KES)</label><input type="number" step="0.5" id="pj_rate" value="1" oninput="propCalc()"></div><div><label>Fee for this variety</label><input id="pj_line1" readonly value="0"></div></div>' +
+    '<div class="frow"><div><label>Total fee (all varieties)</label><input id="pj_total" readonly value="0"></div><div><label>Paid now</label><input type="number" id="pj_paid" value="0" oninput="propCalc()"></div><div><label>Balance</label><input id="pj_bal" readonly value="0"></div></div>' +
     '<div class="frow"><div><label>Date received</label><input type="date" id="pj_date" value="' +
     today() +
     '"></div><div><label>Expected ready</label><input type="date" id="pj_ready"></div><div><label>Pay method</label><select id="pj_method"><option>' +
@@ -85,10 +100,12 @@ function propAddItem() {
     '</div><div><label>Seed source</label><input class="pj_src" list="pj_src_dl" placeholder="Client\'s own / company">' +
     afDatalist('seedcompany', 'pj_src_dl') +
     '</div><div><label>Seed expiry</label><input type="date" class="pj_exp"></div>' +
-    '<div><label>Seedlings quantity</label><input type="number" class="pj_qty" value="0"></div>' +
-    '<div><label>Fee per seedling (KES)</label><input type="number" step="0.5" class="pj_rate" value="1"></div>' +
-    '<div><button type="button" class="btn red sm" onclick="this.closest(\'.pj-extra-row\').remove()">x</button></div>';
+    '<div><label>Seedlings quantity</label><input type="number" class="pj_qty" value="0" oninput="propCalc()"></div>' +
+    '<div><label>Fee per seedling (KES)</label><input type="number" step="0.5" class="pj_rate" value="1" oninput="propCalc()"></div>' +
+    '<div><label>Fee for this variety</label><input class="pj_line" readonly value="0"></div>' +
+    '<div><button type="button" class="btn red sm" onclick="this.closest(\'.pj-extra-row\').remove();propCalc()">x</button></div>';
   c.appendChild(row);
+  propCalc();
 }
 function propSave() {
   var g = function (id) {
@@ -156,6 +173,24 @@ function propSave() {
     logAudit('Added propagation client ' + name);
   }
   var paidTotal = num(g('pj_paid'));
+  var feeTotal = rows.reduce(function (a, r) {
+    return a + r.qty * r.rate;
+  }, 0);
+  if (paidTotal > feeTotal) {
+    if (
+      !confirm(
+        'Paid now (' +
+          fmt(paidTotal) +
+          ') is more than the total fee (' +
+          fmt(feeTotal) +
+          '). Record only ' +
+          fmt(feeTotal) +
+          '?'
+      )
+    )
+      return;
+    paidTotal = feeTotal;
+  }
   var date = g('pj_date'),
     ready = g('pj_ready'),
     notes = g('pj_notes'),
@@ -163,8 +198,8 @@ function propSave() {
   var paidRemaining = paidTotal;
   rows.forEach(function (row, idx) {
     var total = row.qty * row.rate;
-    var paid = idx === 0 ? Math.min(paidRemaining, total) : 0;
-    if (idx === 0) paidRemaining -= paid;
+    var paid = Math.min(paidRemaining, total);
+    paidRemaining -= paid;
     var j = {
       id: uid(),
       no: nextNo('PRP'),
@@ -190,7 +225,7 @@ function propSave() {
     DB.income.push({
       id: uid(),
       date: date,
-      src: 'Propagation ' + (DB.prop[DB.prop.length - rows.length].no) + ' — ' + c.name,
+      src: 'Propagation ' + DB.prop[DB.prop.length - rows.length].no + ' — ' + c.name,
       amount: paidTotal,
       method: method
     });
