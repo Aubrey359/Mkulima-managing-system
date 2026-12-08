@@ -23,6 +23,9 @@ Back to [[Mkulima]].
 - [x] Deleting a receipt left its payments in income. Fixed 2026-12-08.
 
 ## Check now that it's live
-- [ ] Loise opens the app once, so the product clean-up runs.
-- [ ] The audit trail shows the "Tidied products" entry.
+- [x] Loise opened the app and the product clean-up ran (audit trail: "Tidied products").
 - [ ] Every device shows the new version (close all tabs of the site and reopen if not).
+- [ ] Check the 61 stock lines added from the catalogue. They start at zero, so enter real quantities for products in stock.
+
+## Obsidian
+- [ ] Cloud sessions can't reach the PC (DESKTOP-PO20DTE): it reports "Obsidian Vault" as not available. Update the Claude desktop app, or run a session on the PC itself, so notes can be written to the vault directly.

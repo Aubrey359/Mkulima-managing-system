@@ -9,6 +9,11 @@ updated: 2026-12-08
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 
+## 2026-12-08: Product clean-up ran on the live data
+- Loise opened the new version and the one-off clean-up ran (audit trail entry "Tidied products"): **110 duplicate catalogue entries removed, 1 stock line merged, 61 catalogue products added to stock, 10 sold product names unified**.
+- Live counts afterwards: catalogue 62 (was 172), stock lines 72 (was 12).
+- Nobody has recorded a SeedPro sale yet.
+
 ## 2026-12-08: Products, receipts, welcome card, SeedPro (live)
 - Catalogue duplicates removed; new devices can't add them back.
 - Loise can add a **new product with several varieties**, or a **variety** to an existing crop.
