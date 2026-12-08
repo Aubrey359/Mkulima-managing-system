@@ -319,6 +319,15 @@ function reschedSave(kind, id) {
     alert(t('date') + '?');
     return;
   }
+  if (!dateOk(nd)) {
+    alert('Check the new date — it does not look like a real date.');
+    return;
+  }
+  if (
+    nd < today() &&
+    !confirm('The new date ' + nd + ' is in the past. Day and month may be swapped. Save anyway?')
+  )
+    return;
   if (kind === 'book') {
     var b = DB.bookings.find(function (x) {
       return x.id === id;

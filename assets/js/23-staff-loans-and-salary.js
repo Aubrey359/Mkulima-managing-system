@@ -207,6 +207,23 @@ function loanForm(id) {
   );
 }
 
+// The "Staff loan" expense written when the money was handed out, if any
+function loanExpense(l) {
+  return (
+    DB.exp.find(function (e) {
+      return e.loanId === l.id;
+    }) ||
+    DB.exp.find(function (e) {
+      return (
+        !e.loanId &&
+        e.cat === 'Staff loan' &&
+        e.date === l.date &&
+        e.desc === (l.kind || 'Loan') + ' to ' + empName(l.empId)
+      );
+    }) ||
+    null
+  );
+}
 function loanSave(id) {
   var amt = num(document.getElementById('lf_amt').value);
   if (!amt) {
@@ -230,16 +247,25 @@ function loanSave(id) {
       alert('This loan already has ' + fmt(loanRepaid(id)) + ' repaid. The amount cannot be less than that.');
       return;
     }
+    // keep the cash-out expense matching the corrected loan
+    var ex = loanExpense(l);
     l.empId = eid;
     l.principal = amt;
     l.perMonth = per;
     l.kind = kind;
     l.date = dt;
     l.note = note;
+    if (ex) {
+      ex.loanId = l.id;
+      ex.amount = amt;
+      ex.date = dt;
+      ex.desc = kind + ' to ' + empName(eid);
+    }
     logAudit('Edited loan for ' + empName(eid) + ' — ' + fmt(amt));
   } else {
+    var lid = uid();
     DB.loans.push({
-      id: uid(),
+      id: lid,
       empId: eid,
       principal: amt,
       perMonth: per,
@@ -255,7 +281,8 @@ function loanSave(id) {
         date: dt,
         cat: 'Staff loan',
         desc: kind + ' to ' + empName(eid),
-        amount: amt
+        amount: amt,
+        loanId: lid
       });
     logAudit('Gave ' + kind.toLowerCase() + ' to ' + empName(eid) + ' — ' + fmt(amt));
   }
@@ -282,7 +309,8 @@ function loanDel(id) {
         ? '<br><br><b>' +
           fmt(r) +
           '</b> has already been repaid against it. Those repayment records will be deleted too.'
-        : ''),
+        : '') +
+      (loanExpense(l) ? '<br><br>The matching Staff loan expense will be removed too.' : ''),
     "loanDoDel('" + id + "')"
   );
 }
@@ -293,6 +321,11 @@ function loanDoDel(id) {
   DB.loanpay = DB.loanpay.filter(function (r) {
     return r.loanId !== id;
   });
+  var ex = l && loanExpense(l);
+  if (ex)
+    DB.exp = DB.exp.filter(function (e) {
+      return e.id !== ex.id;
+    });
   DB.loans = DB.loans.filter(function (x) {
     return x.id !== id;
   });

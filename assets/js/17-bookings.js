@@ -35,7 +35,7 @@ function rBook() {
     t('amount') +
     '</th><th></th></tr><tbody id="b_items"></tbody></table></div>' +
     '<div class="mt"><button type="button" class="btn gray sm" onclick="bAddItemRow()">+ Product</button></div>' +
-    '<div class="frow mt"><div><label>Deposit</label><input type="number" id="b_dep" value="0" oninput="bCalc()"></div><div><label>' +
+    '<div class="frow mt"><div><label>Deposit</label><input type="number" id="b_dep" value="0" oninput="bCalc()"></div><div><label>Deposit paid by</label><select id="b_depm" onchange="document.getElementById(\'b_depref_w\').style.display=this.value===\'M-Pesa\'?\'\':\'none\'"><option>Cash</option><option>M-Pesa</option><option>Bank</option></select></div><div id="b_depref_w" style="display:none"><label>M-Pesa code</label><input id="b_depref" placeholder="e.g. SJK4ABC123" style="text-transform:uppercase"></div></div><div class="frow"><div><label>' +
     t('amount') +
     '</label><input id="b_total" readonly value="0"></div><div><label>' +
     t('balance') +
@@ -159,7 +159,73 @@ function saveBook() {
     typed = (document.getElementById('b_custq').value || '').trim(),
     cname = cid ? custName(cid) : typed || prompt(t('customer') + ':', 'Walk-in');
   if (!cname) return;
-  var dep = num(document.getElementById('b_dep').value);
+  var dep = num(document.getElementById('b_dep').value),
+    bdate = document.getElementById('b_date').value,
+    ready = document.getElementById('b_ready').value;
+  if (!dateOk(bdate)) {
+    alert('Check the booking date — it does not look like a real date.');
+    return;
+  }
+  if (ready && !dateOk(ready)) {
+    alert('Check the pick-up / delivery date — it does not look like a real date.');
+    return;
+  }
+  if (
+    ready &&
+    ready < bdate &&
+    !confirm(
+      'The pick-up date ' +
+        ready +
+        ' is before the booking date ' +
+        bdate +
+        '. Day and month may be swapped. Save anyway?'
+    )
+  )
+    return;
+  if (dep > total && total > 0) {
+    alert('The deposit ' + fmt(dep) + ' is more than the booking total ' + fmt(total) + '.');
+    return;
+  }
+  var depm = (document.getElementById('b_depm') || {}).value || 'Cash',
+    depref =
+      depm === 'M-Pesa' ? ((document.getElementById('b_depref') || {}).value || '').trim().toUpperCase() : '';
+  if (depref && !mpesaCodeOk(depref)) {
+    alert('That M-Pesa code does not look right (e.g. SJK4ABC123)');
+    return;
+  }
+  var usedB = mpesaCodeUsed(depref);
+  if (usedB) {
+    alert('M-Pesa code ' + depref + ' has already been recorded for:\n' + usedB);
+    return;
+  }
+  // The same booking saved again a moment later is almost always a second tap on Save
+  var twin = DB.bookings.find(function (x) {
+    return (
+      x.cname === cname &&
+      x.date === bdate &&
+      num(x.qty) === qty &&
+      num(x.deposit) === dep &&
+      x.ready === ready
+    );
+  });
+  if (twin && !confirm('An identical booking for ' + cname + ' is already saved. Save another one?')) return;
+  if (
+    !confirm(
+      'Save this booking?\n\nCustomer: ' +
+        cname +
+        '\nItems: ' +
+        qty +
+        ' seedlings — ' +
+        fmt(total) +
+        '\nDeposit: ' +
+        fmt(dep) +
+        (dep > 0 ? ' (' + depm + ')' : '') +
+        '\nPick-up: ' +
+        (ready || '—')
+    )
+  )
+    return;
+  if (busy('book')) return;
   var b = {
     id: uid(),
     date: document.getElementById('b_date').value,
@@ -175,7 +241,9 @@ function saveBook() {
     price: qty ? Math.round((total / qty) * 100) / 100 : 0,
     total: total,
     deposit: dep,
-    ready: document.getElementById('b_ready').value,
+    depMethod: dep > 0 ? depm : '',
+    mpesa: depref || null,
+    ready: ready,
     type: document.getElementById('b_type').value,
     addr: document.getElementById('b_addr').value,
     comm: document.getElementById('b_comm').value,
@@ -194,11 +262,62 @@ function saveBook() {
       date: b.date,
       src: t('book') + ' deposit — ' + cname,
       amount: dep,
-      method: t('cash')
+      method: depm,
+      mpesa: depref || null,
+      ref: 'bookings:' + b.id
     });
   }
+  logAudit(
+    'Booking — ' +
+      cname +
+      ' — ' +
+      qty +
+      ' seedlings, ' +
+      fmt(total) +
+      (dep > 0 ? ', deposit ' + fmt(dep) : '')
+  );
   saveDB();
-  applyBookFilters();
+  alert('✓ ' + t('saved') + ' — booking for ' + cname);
+  // Redraw the page with an empty form so pressing Save again cannot record the booking twice
+  rBook();
+}
+function bookDel(id) {
+  var b = DB.bookings.find(function (x) {
+    return x.id === id;
+  });
+  if (!b) return;
+  var inc = linkedIncome('bookings', b);
+  uiConfirm(
+    'Delete the booking for <b>' +
+      esc(b.cname) +
+      '</b> (' +
+      fmt(bookTotal(b)) +
+      ')?' +
+      (inc.length
+        ? '<br><br>Its deposit of <b>' + fmt(incomeSum(inc)) + '</b> will be removed from Income.'
+        : ''),
+    "bookDelDo('" + id + "')"
+  );
+}
+function bookDelDo(id) {
+  var b = DB.bookings.find(function (x) {
+    return x.id === id;
+  });
+  if (!b) return;
+  var inc = linkedIncome('bookings', b);
+  dropIncome(inc);
+  DB.bookings = DB.bookings.filter(function (x) {
+    return x.id !== id;
+  });
+  logAudit(
+    'Deleted booking — ' +
+      b.cname +
+      ' — ' +
+      fmt(bookTotal(b)) +
+      (inc.length ? ' (removed ' + fmt(incomeSum(inc)) + ' deposit)' : '')
+  );
+  saveDB();
+  rBookList();
 }
 /* ---------- Customer picking: type-ahead, auto-fill and quick add ---------- */
 function bCustTypeAhead() {
@@ -361,6 +480,23 @@ function bSaveQuickCust() {
     alert(t('name') + '?');
     return;
   }
+  var same = custByPhone(document.getElementById('bqc_phone').value);
+  if (
+    same &&
+    confirm(
+      'Phone ' +
+        same.phone +
+        ' already belongs to ' +
+        same.name +
+        '.\n\nOK = use ' +
+        same.name +
+        ' · Cancel = add a new customer anyway'
+    )
+  ) {
+    closeModal();
+    bSetCust(same.id, same.name);
+    return;
+  }
   var loc = document.getElementById('bqc_loc').value;
   afTrack('loc', loc);
   var nc = {
@@ -452,9 +588,9 @@ function rBookList() {
               b.id +
               '\')"><svg class="ic"><use href="#i-calendar"/></svg> Reschedule</button> '
             : '') +
-          '<button class="btn red sm" onclick="DB.bookings=DB.bookings.filter(function(x){return x.id!==\'' +
+          '<button class="btn red sm" onclick="bookDel(\'' +
           b.id +
-          '\'});saveDB();rBookList()">x</button>'
+          '\')">x</button>'
       ];
     });
   document.getElementById('book_tbl').innerHTML = tbl(

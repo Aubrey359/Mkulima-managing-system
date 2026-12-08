@@ -250,6 +250,8 @@ function backup() {
     Inventory: DB.inv,
     Orders: DB.orders,
     Bookings: DB.bookings,
+    Propagation: DB.prop,
+    Catalogue: DB.cat,
     Documents: DB.docs,
     Sowing: DB.sowing,
     Income: DB.income,
@@ -260,13 +262,47 @@ function backup() {
     LoanRepayments: DB.loanpay,
     Payroll: DB.payroll,
     Suppliers: DB.sup,
+    Purchases: DB.purch,
     FollowUps: DB.follow,
     PriceHistory: DB.pricehist,
     AuditTrail: DB.audit
   };
+  // Lists inside a record (order items, payments, delivery) become readable text, not empty cells
+  var cell = function (v) {
+    if (Array.isArray(v))
+      return v
+        .map(function (x) {
+          if (x && typeof x === 'object') {
+            if (x.name !== undefined && x.qty !== undefined)
+              return x.name + ' x' + x.qty + (x.price !== undefined ? ' @ ' + x.price : '');
+            return Object.keys(x)
+              .filter(function (k) {
+                return x[k] !== null && x[k] !== '';
+              })
+              .map(function (k) {
+                return k + ': ' + x[k];
+              })
+              .join(', ');
+          }
+          return String(x);
+        })
+        .join('; ');
+    if (v && typeof v === 'object') return JSON.stringify(v);
+    return v;
+  };
   for (var k in sheets) {
-    if (sheets[k].length)
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheets[k]), k.slice(0, 28));
+    if ((sheets[k] || []).length)
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          sheets[k].map(function (r) {
+            var o = {};
+            for (var f in r) o[f] = cell(r[f]);
+            return o;
+          })
+        ),
+        k.slice(0, 28)
+      );
   }
   XLSX.writeFile(wb, 'Mkulima_Backup_' + today() + '.xlsx');
   var a = document.createElement('a');

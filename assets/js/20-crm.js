@@ -319,6 +319,8 @@ function saveCust(id) {
     notes: cf_notes.value,
     custType: cf_ctype.value
   };
+  var same = custByPhone(d.phone, id);
+  if (same && !confirm('Phone ' + same.phone + ' already belongs to ' + same.name + '. Save anyway?')) return;
   afTrack('loc', d.loc);
   if (id) {
     var c = DB.cust.find(function (x) {

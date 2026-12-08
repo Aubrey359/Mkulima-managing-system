@@ -23,6 +23,7 @@ function rSow() {
     '</label><input id="s_notes"><div class="mt"><button class="btn" onclick="saveSow()"><svg class="ic"><use href="#i-save"/></svg> ' +
     t('save') +
     '</button></div></div>' +
+    '<div class="card" id="sow_prop"></div>' +
     '<div class="card"><h3><svg class="ic"><use href="#i-calendar"/></svg> ' +
     t('calendar') +
     ' — Seedling Readiness</h3><div class="toolbar"><button class="btn gray sm" onclick="shiftMonth(\'cal_m\',-1,renderCal)">‹ Prev</button><input type="month" id="cal_m" value="' +
@@ -39,8 +40,100 @@ function rSow() {
     '</button></div><div id="sow_tbl"></div></div>';
   document.getElementById('content').innerHTML = h;
   sAddItemRow();
+  rSowProp();
   rSowList();
   renderCal();
+}
+/* ---------- Propagation in the Sowing Book: customers' own seeds waiting to be sown ---------- */
+function propSown(jobId) {
+  return DB.sowing.filter(function (s) {
+    return s.propId === jobId;
+  });
+}
+function rSowProp() {
+  var box = document.getElementById('sow_prop');
+  if (!box) return;
+  var jobs = (DB.prop || [])
+    .filter(function (j) {
+      return j.status !== 'Collected';
+    })
+    .sort(function (a, b) {
+      return a.date < b.date ? -1 : 1;
+    });
+  var waiting = jobs.filter(function (j) {
+    return !propSown(j.id).length;
+  }).length;
+  var rows = jobs.map(function (j) {
+    var sown = propSown(j.id),
+      who = custName(j.custId);
+    return [
+      '<b>' + esc(j.no) + '</b>' + (who !== '—' ? ' · ' + esc(who) : '') + '<br><small>Received ' + (j.date || '—') + '</small>',
+      esc(j.variety) + '<br><small>' + esc(j.src || 'Own seeds') + (j.seedExpiry ? ' · exp ' + j.seedExpiry : '') + '</small>',
+      num(j.qty).toLocaleString(),
+      j.ready || '—',
+      sown.length
+        ? '<span class="badge g">Sown</span><br><small>' +
+          sown
+            .map(function (s) {
+              return s.date + ' · ' + s.qty + ' ' + s.unit;
+            })
+            .join('<br>') +
+          '</small>'
+        : '<span class="badge a">Waiting to sow</span>',
+      '<button class="btn sm" onclick="sowPropFill(\'' +
+        j.id +
+        '\')"><svg class="ic"><use href="#i-sprout"/></svg> ' +
+        (sown.length ? 'Sow more' : 'Sow') +
+        '</button>' +
+        (role() !== 'sowing' && j.status === 'Sown' && sown.length
+          ? ' <button class="btn gray sm" onclick="sowPropReady(\'' + j.id + '\')"><svg class="ic"><use href="#i-check"/></svg> Ready</button>'
+          : '')
+    ];
+  });
+  box.innerHTML =
+    '<h3><svg class="ic"><use href="#i-leaf"/></svg> Propagation — customers\' seeds' +
+    (waiting ? ' <span class="badge a">' + waiting + ' waiting to sow</span>' : '') +
+    '</h3>' +
+    (jobs.length
+      ? tbl(['Job', 'Crop / seed source', 'Seedlings', 'Ready', 'Sowing', ''], rows)
+      : '<p style="color:var(--muted);font-size:13px">No propagation jobs waiting.</p>');
+}
+// Put a propagation job into the sowing form, linked to the job
+function sowPropFill(id) {
+  var j = (DB.prop || []).find(function (x) {
+    return x.id === id;
+  });
+  if (!j) return;
+  var tr = Array.prototype.slice.call(document.querySelectorAll('#s_items tr')).find(function (r) {
+    return !r.querySelector('.si_var').value && !r.querySelector('.si_custom').value.trim();
+  });
+  if (!tr) {
+    sAddItemRow();
+    var all = document.querySelectorAll('#s_items tr');
+    tr = all[all.length - 1];
+  }
+  tr.setAttribute('data-prop', j.id);
+  tr.querySelector('.si_custom').value = j.no + ' — ' + j.variety;
+  tr.querySelector('.si_qty').value = num(j.qty) - propSown(j.id).reduce(function (a, s) {
+    return a + (s.unit === 'seeds' ? num(s.qty) : 0);
+  }, 0) || num(j.qty);
+  tr.querySelector('.si_unit').value = 'seeds';
+  if (j.ready) tr.querySelector('.si_ready').value = j.ready;
+  var co = document.getElementById('s_company'),
+    ex = document.getElementById('s_expiry');
+  if (co && !co.value && j.src) co.value = j.src;
+  if (ex && !ex.value && j.seedExpiry) ex.value = j.seedExpiry;
+  tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function sowPropReady(id) {
+  var j = (DB.prop || []).find(function (x) {
+    return x.id === id;
+  });
+  if (!j) return;
+  j.status = 'Ready';
+  logAudit('Propagation ' + j.no + ' → Ready');
+  saveDB();
+  rSowProp();
 }
 function sAddItemRow() {
   var tb = document.getElementById('s_items');
@@ -118,7 +211,8 @@ function saveSow() {
     seen[variety] = 1;
     var qty = num(tr.querySelector('.si_qty').value);
     var unit = tr.querySelector('.si_unit').value;
-    var ready = tr.querySelector('.si_ready').value;
+    var ready = tr.querySelector('.si_ready').value,
+      propId = tr.getAttribute('data-prop') || null;
     DB.sowing.push({
       id: uid(),
       date: date,
@@ -129,9 +223,10 @@ function saveSow() {
       notes: notes,
       status: 'Growing',
       seedCompany: company,
-      expiry: expiry
+      expiry: expiry,
+      propId: propId
     });
-    logAudit('Sowed ' + variety + ' (' + qty + ' ' + unit + ')');
+    logAudit('Sowed ' + variety + ' (' + qty + ' ' + unit + ')' + (propId ? ' — propagation' : ''));
     saved++;
   });
   if (!saved) {
@@ -141,8 +236,7 @@ function saveSow() {
   document.getElementById('s_company').value = '';
   document.getElementById('s_expiry').value = '';
   saveDB();
-  rSowList();
-  renderCal();
+  rSow();
 }
 function shiftMonth(inputId, delta, cb) {
   var el = document.getElementById(inputId);
@@ -369,7 +463,7 @@ function rSowList() {
     .map(function (s) {
       return [
         s.date,
-        esc(s.variety),
+        esc(s.variety) + (s.propId ? ' <span class="badge b">Propagation</span>' : ''),
         s.qty + ' ' + s.unit,
         s.ready || '—',
         esc(s.seedCompany || '—'),
@@ -378,12 +472,12 @@ function rSowList() {
         '<button class="btn gray sm" onclick="editSow(\'' +
           s.id +
           '\')">Edit</button> ' +
-        (role() !== 'sowing'
+        (role() !== 'sowing' && !s.propId
           ? '<button class="btn sm" onclick="sowReady(\'' + s.id + '\')">Ready → Stock</button> '
           : '') +
           '<button class="btn red sm" onclick="DB.sowing=DB.sowing.filter(function(x){return x.id!==\'' +
           s.id +
-          '\'});saveDB();rSowList();renderCal()">x</button>'
+          '\'});saveDB();rSowList();rSowProp();renderCal()">x</button>'
       ];
     });
   document.getElementById('sow_tbl').innerHTML = tbl(
