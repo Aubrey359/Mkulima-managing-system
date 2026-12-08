@@ -258,7 +258,22 @@ function rPropList() {
         num(j.qty).toLocaleString() + ' @ ' + fmtP(j.rate),
         fmt(j.total) + '<br><small>Paid ' + fmt(j.paid) + '</small>',
         bal > 0 ? '<span class="badge r">' + fmt(bal) + '</span>' : '<span class="badge g">Paid</span>',
-        (j.ready || '—') + '<br>' + propBadge(j.status),
+        (j.ready || '—') +
+          '<br>' +
+          propBadge(j.status) +
+          (typeof propSown === 'function'
+            ? propSown(j.id).length
+              ? '<br><small>Sown ' +
+                propSown(j.id)
+                  .map(function (x) {
+                    return x.date;
+                  })
+                  .join(', ') +
+                '</small>'
+              : j.status === 'Sown'
+                ? '<br><small style="color:var(--muted)">Not in Sowing Book yet</small>'
+                : ''
+            : ''),
         (j.status === 'Sown'
           ? '<button class="btn sm" onclick="propStatus(\'' +
             j.id +
