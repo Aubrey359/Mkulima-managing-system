@@ -26,8 +26,7 @@ Back to [[Mkulima System]].
 > - A full JSON backup (`Mkulima_Full_<date>.json`) keeps everything. Use that next time.
 
 ## Still to sort out
-- [ ] **Duplicate customers.** About 80 customers have two records (one restored, one re-entered after 4 December), with their orders split between them. Merge them, keeping the newer record.
-- [ ] Records from **before 30 November** are still missing. They could come from an older backup file or a device's saved copy.
+Tracked in [[Open Items]].
 
 > [!tip] Restoring in future
 > Don't use **Settings → Restore** to add missing data. With the JSON file it replaces all shared data, and with the Excel file it skips most records. Add only the missing records straight into Supabase instead.

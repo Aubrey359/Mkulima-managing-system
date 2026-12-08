@@ -3,13 +3,16 @@ title: 2026-12 Products, Receipts and SeedPro
 tags:
   - mkulima
   - feature
-status: waiting-to-go-live
+status: live
 date: 2026-12-08
 ---
 
 # 2026-12 Products, Receipts and SeedPro
 
-Back to [[Mkulima System]]. Commits `6a40c47` and `46534d2` on branch `claude/gallant-faraday-xztxsm`.
+Back to [[Mkulima System]]. Commits `6a40c47` and `46534d2`, merged into `main` on 2026-12-08.
+
+> [!info] First time Loise opens the new version
+> The one-off clean-up runs on her device: duplicate catalogue entries removed, stock lines merged, a stock line added for every catalogue product, sold product names unified. The audit trail lists what changed.
 
 ## Catalogue and stock
 - **Duplicates:** the catalogue had 172 entries for 63 products, because every new device created its own copy of the starting catalogue. Duplicates are now removed after every sync, and seeded entries get the same id on every device.

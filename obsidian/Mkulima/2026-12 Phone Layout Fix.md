@@ -3,7 +3,7 @@ title: 2026-12 Phone Layout Fix
 tags:
   - mkulima
   - fix
-status: waiting-to-go-live
+status: live
 date: 2026-12-07
 ---
 
@@ -29,4 +29,4 @@ The page stretched to fit the widest table inside it instead of letting the tabl
 - Pop-up forms weren't checked.
 - Tests: forms, buttons, M-Pesa, PDF and sync pass. The offline test fails on the code before the change too.
 
-- [ ] Merge into `main` so it goes live
+- [x] Merged into `main` on 2026-12-08

@@ -21,6 +21,10 @@ Mkulima Mdogo Seedlings management app. Live at [mkulimaseedlings.store](https:/
 - [[2026-12 Phone Layout Fix]]: pages running off the side of phone screens
 - [[2026-12 Products, Receipts and SeedPro]]: catalogue clean-up, receipt editing, welcome card, SeedPro page
 - [[Known Bugs]]: issues found in the code
+- [[Open Items]]: what still needs doing
 
-## Waiting to go live
-- [ ] Merge branch `claude/gallant-faraday-xztxsm` into `main`
+## Releases
+- **2026-12-08:** merged into `main` (commit `6da024f`), so the phone fix and the product, receipt and SeedPro changes went live.
+
+## Still open
+See [[Open Items]].
