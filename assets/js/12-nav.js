@@ -43,6 +43,7 @@ function go(id) {
     emp: rEmp,
     att: rAtt,
     purch: rPurch,
+    seedpro: rSeedpro,
     rep: rRep,
     set: rSet
   })[id]();

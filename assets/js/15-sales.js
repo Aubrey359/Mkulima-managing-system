@@ -315,8 +315,15 @@ function saveOrder() {
         return x.id === id.slice(2);
       });
       if (!ci) return;
+      // A catalogue product with counted stock sells from that stock line; with none counted it is not tracked
+      var civ = invFor(catLabel(ci));
+      if (civ && num(civ.qty) > 0 && q > num(civ.qty)) {
+        alert('Not enough stock: ' + invLabel(civ) + ' (have ' + civ.qty + ' ' + civ.unit + ')');
+        ok = false;
+        return;
+      }
       items.push({
-        itemId: null,
+        itemId: civ && num(civ.qty) > 0 ? civ.id : null,
         catId: ci.id,
         name: catLabel(ci),
         price: num(tr.querySelector('.oi_price').value),
@@ -411,8 +418,9 @@ function saveOrder() {
   var mcode = null;
   if (paid > 0) {
     if (mpesaSel) mcode = mref || null;
+    var incId = uid();
     DB.income.push({
-      id: uid(),
+      id: incId,
       date: document.getElementById('o_date').value,
       src: t('sales') + ' — ' + custName(custId),
       amount: paid,
@@ -467,6 +475,10 @@ function saveOrder() {
     };
     afTrack('loc', o.deliver.addr);
   }
+  if (paid > 0)
+    DB.income.forEach(function (i) {
+      if (i.id === incId) i.orderId = o.id;
+    });
   DB.orders.push(o);
   logAudit('Sale ' + o.no + ' — ' + custName(custId) + ' — ' + fmt(total));
   saveDB();
@@ -603,9 +615,14 @@ function renderOBTable() {
           t('follow') +
           '" onclick="flagFollow(\'' +
           o.id +
-          '\')"><svg class="ic"><use href="#i-flag"/></svg></button> <button class="btn red sm" onclick="delOrder(\'' +
-          o.id +
-          '\')">x</button>'
+          '\')"><svg class="ic"><use href="#i-flag"/></svg></button>' +
+          (isLoise()
+            ? ' <button class="btn gray sm" title="Edit seller or payment method" onclick="orderEdit(\'' +
+              o.id +
+              '\')"><svg class="ic"><use href="#i-pencil"/></svg></button> <button class="btn red sm" title="Delete receipt" onclick="delOrder(\'' +
+              o.id +
+              '\')">x</button>'
+            : '')
       ];
     });
   document.getElementById('ob_tbl').innerHTML =
@@ -680,7 +697,17 @@ function viewOrder(id) {
     o.id +
     '\',\'Receipt\')">' +
     t('receipt') +
-    '</button><button class="btn gray" onclick="closeModal()">' +
+    '</button>' +
+    (isLoise()
+      ? '<button class="btn gray sm" onclick="orderEdit(\'' +
+        o.id +
+        '\')"><svg class="ic"><use href="#i-pencil"/></svg> ' +
+        t('edit') +
+        '</button><button class="btn red sm" onclick="closeModal();delOrder(\'' +
+        o.id +
+        '\')"><svg class="ic"><use href="#i-trash"/></svg> Delete</button>'
+      : '') +
+    '<button class="btn gray" onclick="closeModal()">' +
     t('close') +
     '</button></div>';
   openModal(h);
@@ -781,6 +808,7 @@ function savePay(id) {
   var mc = mref || null;
   DB.income.push({
     id: uid(),
+    orderId: o.id,
     date: d,
     src: t('receive') + ' ' + o.no + ' — ' + custName(o.custId),
     amount: amt,
@@ -852,15 +880,176 @@ function printOrderBook() {
       '</h3>'
   );
 }
-function delOrder(id) {
-  if (!confirm(t('delete') + '?')) return;
+/* ---------- Receipts: Loise can change who sold and how it was paid, or delete it ---------- */
+// The income entries a receipt created: tagged with its id, or (older entries) its sale/receive-payment lines
+function orderIncome(o) {
+  var saleSrc = t('sales') + ' — ' + custName(o.custId);
+  var sale = null;
+  return DB.income.filter(function (i) {
+    if (i.orderId) return i.orderId === o.id;
+    if (o.no && String(i.src || '').indexOf(t('receive') + ' ' + o.no + ' ') === 0) return true;
+    if (!sale && i.src === saleSrc && i.date === o.date && num(i.amount) === num(o.paid) - orderReceived(o)) {
+      sale = i;
+      return true;
+    }
+    return false;
+  });
+}
+function orderReceived(o) {
+  return (o.payments || []).reduce(function (a, p) {
+    return a + num(p.amount);
+  }, 0);
+}
+function orderSaleIncome(o) {
+  return orderIncome(o).filter(function (i) {
+    return String(i.src || '').indexOf(t('receive') + ' ') !== 0;
+  })[0];
+}
+function orderEdit(id) {
+  if (!isLoise()) return;
   var o = DB.orders.find(function (x) {
     return x.id === id;
   });
-  DB.orders = DB.orders.filter(function (o) {
-    return o.id !== id;
+  if (!o) return;
+  var emps = DB.emp.filter(function (e) {
+    return e.status === 'Active' || e.id === o.empId;
   });
-  logAudit('Deleted order ' + (o ? o.no : id));
+  var methods = [t('cash'), 'M-Pesa', t('bank'), t('credit')];
+  if (o.pay && methods.indexOf(o.pay) < 0) methods.push(o.pay);
+  openModal(
+    '<h3>' +
+      t('edit') +
+      ' ' +
+      esc(o.no) +
+      ' — ' +
+      esc(custName(o.custId)) +
+      '</h3><p style="font-size:12px;color:var(--muted)">' +
+      esc(o.date) +
+      ' · ' +
+      fmt(o.total) +
+      '</p>' +
+      '<div class="frow"><div><label>' +
+      t('tended') +
+      '</label><select id="oe_emp"><option value="">—</option><option value="loise"' +
+      (o.empId === 'loise' ? ' selected' : '') +
+      '>Loise</option>' +
+      emps
+        .map(function (e) {
+          return '<option value="' + e.id + '"' + (e.id === o.empId ? ' selected' : '') + '>' + esc(e.name) + '</option>';
+        })
+        .join('') +
+      '</select></div><div><label>Payment method</label><select id="oe_pay" onchange="document.getElementById(\'oe_mwrap\').style.display=this.value===\'M-Pesa\'?\'\':\'none\'">' +
+      methods
+        .map(function (m) {
+          return '<option' + (m === o.pay ? ' selected' : '') + '>' + esc(m) + '</option>';
+        })
+        .join('') +
+      '</select></div><div id="oe_mwrap"' +
+      (o.pay === 'M-Pesa' ? '' : ' style="display:none"') +
+      '><label>M-Pesa code</label><input id="oe_mref" class="upcase" value="' +
+      esc(o.mpesa || '') +
+      '" placeholder="e.g. SJK4ABC123"></div></div>' +
+      '<p style="font-size:12px;color:var(--muted)">The income entry for this sale changes to the new payment method too. Later payments on credit keep their own method.</p>' +
+      '<div class="mt"><button class="btn" onclick="orderEditSave(\'' +
+      o.id +
+      '\')"><svg class="ic"><use href="#i-save"/></svg> ' +
+      t('save') +
+      '</button> <button class="btn gray" onclick="closeModal()">' +
+      t('close') +
+      '</button></div>'
+  );
+}
+function orderEditSave(id) {
+  if (!isLoise()) return;
+  var o = DB.orders.find(function (x) {
+    return x.id === id;
+  });
+  if (!o) return;
+  var emp = document.getElementById('oe_emp').value,
+    pay = document.getElementById('oe_pay').value,
+    mref = pay === 'M-Pesa' ? (document.getElementById('oe_mref').value || '').trim().toUpperCase() : '';
+  if (mref && !mpesaCodeOk(mref)) {
+    alert('That M-Pesa code does not look right (e.g. SJK4ABC123)');
+    return;
+  }
+  var changes = [];
+  if (emp !== (o.empId || '')) changes.push('served by ' + empName(o.empId) + ' → ' + empName(emp));
+  if (pay !== o.pay) changes.push('payment ' + (o.pay || '—') + ' → ' + pay);
+  if ((mref || null) !== (o.mpesa || null) && pay === 'M-Pesa') changes.push('M-Pesa code ' + (mref || '—'));
+  if (!changes.length) {
+    closeModal();
+    return;
+  }
+  var inc = orderSaleIncome(o);
+  if (inc) {
+    inc.orderId = o.id;
+    if (pay !== t('credit')) inc.method = pay;
+    inc.mpesa = pay === 'M-Pesa' ? mref || null : null;
+  }
+  o.empId = emp;
+  o.pay = pay;
+  o.mpesa = pay === 'M-Pesa' ? mref || null : null;
+  var c = DB.cust.find(function (x) {
+    return x.id === o.custId;
+  });
+  if (c && c.lastDate === o.date) c.lastMethod = pay;
+  logAudit('Edited receipt ' + o.no + ': ' + changes.join(', '));
   saveDB();
-  applyOrderFilters();
+  closeModal();
+  if (CUR === 'sales' && TAB.sales === 1) renderOBTable();
+  else go(CUR);
+}
+function delOrder(id) {
+  if (!isLoise()) return;
+  var o = DB.orders.find(function (x) {
+    return x.id === id;
+  });
+  if (!o) return;
+  var inc = orderIncome(o),
+    back = (o.items || []).filter(function (x) {
+      return x.itemId;
+    });
+  uiConfirm(
+    'Delete receipt <b>' +
+      esc(o.no) +
+      '</b> — ' +
+      esc(custName(o.custId)) +
+      ', ' +
+      fmt(o.total) +
+      '?<br><small>' +
+      (inc.length
+        ? 'Its ' + inc.length + ' income entr' + (inc.length > 1 ? 'ies' : 'y') + ' (' + fmt(inc.reduce(function (a, i) { return a + num(i.amount); }, 0)) + ') will be removed too. '
+        : '') +
+      (back.length ? 'Stock it took will be put back. ' : '') +
+      'This cannot be undone.</small>',
+    "delOrderDo('" + id + "')"
+  );
+}
+function delOrderDo(id) {
+  if (!isLoise()) return;
+  var o = DB.orders.find(function (x) {
+    return x.id === id;
+  });
+  if (!o) return;
+  var gone = {};
+  orderIncome(o).forEach(function (i) {
+    gone[i.id] = 1;
+  });
+  DB.income = DB.income.filter(function (i) {
+    return !gone[i.id];
+  });
+  (o.items || []).forEach(function (x) {
+    if (!x.itemId) return;
+    var iv = DB.inv.find(function (i) {
+      return i.id === x.itemId;
+    });
+    if (iv) iv.qty = num(iv.qty) + num(x.qty);
+  });
+  DB.orders = DB.orders.filter(function (x) {
+    return x.id !== id;
+  });
+  logAudit('Deleted receipt ' + o.no + ' — ' + custName(o.custId) + ' — ' + fmt(o.total));
+  saveDB();
+  if (CUR === 'sales' && TAB.sales === 1) applyOrderFilters();
+  else go(CUR);
 }

@@ -79,10 +79,18 @@ function saveInv() {
     return;
   }
   var v = document.getElementById('i_var').value.trim();
-  var dup = DB.inv.find(function (i) {
-    return i.name.toLowerCase() === n.toLowerCase() && String(i.variety || '').toLowerCase() === v.toLowerCase();
-  });
-  if (dup && !confirm('"' + invLabel(dup) + '" is already in stock. Add another stock line for it?')) return;
+  // Same product (any spelling, e.g. "Black trays deposit" / "Black tray deposit"): add to its line
+  var dup = invFor(v ? n + ' — ' + v : n);
+  if (dup) {
+    var addQ = num(document.getElementById('i_qty').value);
+    if (!confirm('"' + invLabel(dup) + '" is already in stock (' + dup.qty + ' ' + dup.unit + '). Add ' + addQ + ' to that line?')) return;
+    dup.qty = num(dup.qty) + addQ;
+    if (num(document.getElementById('i_price').value)) dup.price = num(document.getElementById('i_price').value);
+    logAudit('Stock IN ' + invLabel(dup) + ' x' + addQ);
+    saveDB();
+    rInv();
+    return;
+  }
   DB.inv.push({
     id: uid(),
     name: n,

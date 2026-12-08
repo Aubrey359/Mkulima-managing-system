@@ -188,6 +188,7 @@ var ROLES = {
       'emp',
       'att',
       'purch',
+      'seedpro',
       'rep',
       'set'
     ]
@@ -195,7 +196,7 @@ var ROLES = {
   sales: {
     label: 'Sales — Managers',
     desc: 'Sales, customers, attendance, stock & reports (no employee management)',
-    nav: ['dash', 'sales', 'book', 'inv', 'cat', 'sow', 'prop', 'man', 'crm', 'att', 'rep']
+    nav: ['dash', 'sales', 'book', 'inv', 'cat', 'sow', 'prop', 'man', 'crm', 'att', 'seedpro', 'rep']
   },
   sowing: { label: 'Sowing Team', desc: 'Sowing records & sowing report only — no password', nav: ['sow'] }
 };
@@ -213,6 +214,7 @@ var NAV = {
   emp: ['<svg class="ic"><use href="#i-helmet"/></svg>', 'Employees'],
   att: ['<svg class="ic"><use href="#i-clock"/></svg>', 'Attendance'],
   purch: ['<svg class="ic"><use href="#i-cart"/></svg>', 'Purchasing'],
+  seedpro: ['<svg class="ic"><use href="#i-building"/></svg>', 'SeedPro'],
   rep: ['<svg class="ic"><use href="#i-trend-up"/></svg>', 'Reports'],
   set: ['<svg class="ic"><use href="#i-gear"/></svg>', 'Settings']
 };
@@ -230,6 +232,7 @@ var TIPS = {
   emp: 'Staff records, salaries, loans & advances (Loise only)',
   att: 'Daily attendance: present, absent or on leave',
   purch: 'Suppliers and purchases — restocks add to inventory',
+  seedpro: 'SeedPro products we sell for them, and the money sent over — kept out of Mkulima sales',
   rep: 'One-click printable reports including the daily Z-summary',
   set: 'Passwords, appearance themes, backups and data tools'
 };
@@ -294,7 +297,8 @@ function loadDB() {
     'prop',
     'cat',
     'loanpay',
-    'payroll'
+    'payroll',
+    'seedpro'
   ].forEach(function (k) {
     if (!DB[k]) DB[k] = [];
   });
@@ -352,7 +356,8 @@ function loadDB() {
   if (!DB.meta.catSeeded) {
     if (!DB.cat.length)
       DB.cat = CAT_SEED.map(function (r) {
-        return { id: uid() + Math.random().toString(36).slice(2, 5), group: r[0], name: r[1], price: r[2] };
+        // Same id on every device, so two devices seeding the catalogue never make two copies
+        return { id: 'cat-' + prodKey(r[0] + ' ' + r[1]).replace(/ /g, '-'), group: r[0], name: r[1], price: r[2] };
       });
     DB.meta.catSeeded = true;
   }
@@ -786,14 +791,23 @@ function invByName(n) {
 var PP = { cb: null, list: [] };
 function ppOptions(q) {
   q = (q || '').trim().toLowerCase();
-  var out = [];
+  var out = [],
+    shown = {};
+  // One entry per product: a catalogue product shows its stock line's quantity instead of a second entry
   DB.cat.forEach(function (c) {
-    var l = catLabel(c);
+    var l = catLabel(c),
+      k = prodKey(l);
+    if (shown[k]) return;
+    shown[k] = 1;
     if (q && l.toLowerCase().indexOf(q) < 0) return;
-    out.push({ v: 'c:' + c.id, l: l, p: c.price, s: 'catalogue' });
+    var iv = invFor(l);
+    out.push({ v: 'c:' + c.id, l: l, p: c.price, s: iv && num(iv.qty) > 0 ? num(iv.qty) + ' ' + iv.unit + ' in stock' : 'catalogue' });
   });
   DB.inv.forEach(function (i) {
-    var l = invLabel(i);
+    var l = invLabel(i),
+      k = prodKey(l);
+    if (shown[k]) return;
+    shown[k] = 1;
     if (q && l.toLowerCase().indexOf(q) < 0) return;
     out.push({ v: i.id, l: l, p: i.price, s: num(i.qty) + ' ' + i.unit + ' in stock' });
   });

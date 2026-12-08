@@ -57,7 +57,10 @@ function rCat() {
     hint('cat') +
     '<div class="card"><div class="toolbar">' +
     '<input id="cat_q" placeholder="Search crop or variety" oninput="rCatList()" style="min-width:220px">' +
-    (isLoise() ? '<button class="btn sm" onclick="catForm()">+ Add Seedling</button>' : '') +
+    (isLoise()
+      ? '<button class="btn sm" onclick="catProductForm()"><svg class="ic"><use href="#i-plus"/></svg> New product</button>' +
+        '<button class="btn gray sm" onclick="catForm()">+ Add variety</button>'
+      : '') +
     '<button class="btn amber sm" onclick="printPriceList()"><svg class="ic"><use href="#i-printer"/></svg> Print Price List</button></div>' +
     '<p style="font-size:12px;color:var(--muted);margin-bottom:6px">Standard price per seedling in KES. When selling you can still type a different (custom) price on any sale line.</p><div id="cat_list"></div></div>';
   document.getElementById('content').innerHTML = h;
@@ -88,23 +91,27 @@ function rCatList() {
         ];
       });
       return (
-        '<div class="card" style="margin:10px 0"><h3><svg class="ic"><use href="#i-sprout"/></svg> ' +
+        '<div class="card" style="margin:10px 0"><h3 class="rowflex" style="justify-content:space-between;align-items:center"><span><svg class="ic"><use href="#i-sprout"/></svg> ' +
         esc(name) +
         ' <span class="badge gr">' +
         g.groups[name].length +
-        '</span></h3>' +
+        '</span></span>' +
+        (isLoise()
+          ? '<button class="btn gray sm" data-g="' + esc(name) + '" onclick="catForm(\'\',this.dataset.g)">+ Variety</button>'
+          : '') +
+        '</h3>' +
         tbl(['Variety', 'Price / seedling', ''], rows) +
         '</div>'
       );
     })
     .join('');
 }
-function catForm(id) {
+function catForm(id, group) {
   var c = id
     ? DB.cat.find(function (x) {
         return x.id === id;
       })
-    : { group: '', name: '', price: '' };
+    : { group: group || '', name: '', price: '' };
   var groups = [];
   DB.cat.forEach(function (x) {
     if (groups.indexOf(x.group) < 0) groups.push(x.group);
@@ -143,10 +150,25 @@ function catSave(id) {
     alert('Crop, variety and price are all needed');
     return;
   }
+  var same = DB.cat.find(function (x) {
+    return x.id !== id && prodKey(catLabel(x)) === prodKey(catLabel({ group: g, name: n }));
+  });
+  if (same) {
+    alert('"' + catLabel(same) + '" is already in the catalogue.');
+    return;
+  }
   if (id) {
     var c = DB.cat.find(function (x) {
       return x.id === id;
     });
+    // Keep its stock line under the same name
+    var iv = invFor(catLabel(c));
+    if (iv) {
+      var one = n.toLowerCase() === g.toLowerCase();
+      iv.name = one ? n : g;
+      iv.variety = one ? '' : n;
+      iv.price = p;
+    }
     c.group = g;
     c.name = n;
     c.price = p;
@@ -155,6 +177,7 @@ function catSave(id) {
     DB.cat.push({ id: uid(), group: g, name: n, price: p });
     logAudit('Added to catalogue: ' + g + ' — ' + n + ' KES ' + p);
   }
+  catToInv();
   saveDB();
   closeModal();
   rCat();
@@ -191,4 +214,93 @@ function printPriceList() {
       tbl(['Crop', 'Variety', 'Price per seedling'], rows) +
       '<p style="font-size:11px;margin-top:8px;color:#555">All prices in Kenya Shillings (KES).</p>'
   );
+}
+
+/* ---------- New product with its varieties (Loise) ---------- */
+function catProductForm() {
+  openModal(
+    '<h3>New product</h3>' +
+      '<p style="font-size:12.5px;color:var(--muted);margin-bottom:8px">Give the product a name (e.g. <b>Onions</b>), then add each variety it comes in with its price per seedling. Every variety also gets a stock line in Inventory.</p>' +
+      '<div><label>Product name</label><input id="cp_group" placeholder="e.g. Onions"></div>' +
+      '<label class="mt">Varieties</label><div class="tw"><table><tr><th>Variety</th><th>Price (KES)</th><th></th></tr><tbody id="cp_rows"></tbody></table></div>' +
+      '<button class="btn gray sm mt" onclick="catProductRow()">+ Variety</button>' +
+      '<div class="mt"><button class="btn" onclick="catProductSave()"><svg class="ic"><use href="#i-save"/></svg> ' +
+      t('save') +
+      '</button> <button class="btn gray" onclick="closeModal()">' +
+      t('close') +
+      '</button></div>'
+  );
+  catProductRow();
+  catProductRow();
+}
+function catProductRow() {
+  var tr = document.createElement('tr');
+  tr.innerHTML =
+    '<td><input class="cp_name" placeholder="e.g. Red Coach"></td>' +
+    '<td><input class="cp_price" type="number" step="0.5" min="0" style="max-width:110px"></td>' +
+    '<td><button class="btn red sm" onclick="this.closest(\'tr\').remove()">x</button></td>';
+  document.getElementById('cp_rows').appendChild(tr);
+}
+function catProductSave() {
+  var g = document.getElementById('cp_group').value.trim();
+  if (!g) {
+    alert('Product name?');
+    return;
+  }
+  var add = [],
+    skipped = [],
+    bad = false,
+    seen = {};
+  document.querySelectorAll('#cp_rows tr').forEach(function (tr) {
+    var n = tr.querySelector('.cp_name').value.trim(),
+      pv = tr.querySelector('.cp_price').value;
+    if (!n && pv === '') return;
+    var p = Number(pv);
+    if (!n || pv === '' || !(p >= 0)) {
+      bad = true;
+      return;
+    }
+    var k = prodKey(catLabel({ group: g, name: n }));
+    if (
+      seen[k] ||
+      DB.cat.some(function (x) {
+        return prodKey(catLabel(x)) === k;
+      })
+    ) {
+      skipped.push(n);
+      return;
+    }
+    seen[k] = 1;
+    add.push({ id: uid() + Math.random().toString(36).slice(2, 5), group: g, name: n, price: p });
+  });
+  if (bad) {
+    alert('Each variety needs a name and a price');
+    return;
+  }
+  if (!add.length) {
+    alert(skipped.length ? 'Already in the catalogue: ' + skipped.join(', ') : 'Add at least one variety');
+    return;
+  }
+  add.forEach(function (c) {
+    DB.cat.push(c);
+  });
+  catToInv();
+  logAudit(
+    'Added product ' +
+      g +
+      ' with ' +
+      add.length +
+      ' variet' +
+      (add.length > 1 ? 'ies' : 'y') +
+      ': ' +
+      add
+        .map(function (c) {
+          return c.name + ' KES ' + c.price;
+        })
+        .join(', ')
+  );
+  saveDB();
+  closeModal();
+  if (skipped.length) alert('Saved. Already in the catalogue, so skipped: ' + skipped.join(', '));
+  rCat();
 }

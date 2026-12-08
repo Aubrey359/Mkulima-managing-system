@@ -68,6 +68,7 @@ function rDash() {
         '</button></div>'
       : '';
   var h =
+    (isLoise() ? welcomeHTML() : '') +
     bkWarn +
     remCardHTML() +
     '<div class="grid c4">' +
@@ -387,4 +388,66 @@ function bookBadge(b) {
     : b.status === 'Ready'
       ? '<span class="badge b">' + t('ready') + '</span>'
       : '<span class="badge g">' + t('picked') + '</span>';
+}
+
+/* ---------- Welcome card for Loise ---------- */
+function welcomeHTML() {
+  var d = today();
+  var hr = Number(new Date().toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', hour: '2-digit', hour12: false })) % 24;
+  var hi =
+    LANG === 'sw'
+      ? hr < 12
+        ? 'Habari za asubuhi'
+        : hr < 17
+          ? 'Habari za mchana'
+          : 'Habari za jioni'
+      : hr < 12
+        ? 'Good morning'
+        : hr < 17
+          ? 'Good afternoon'
+          : 'Good evening';
+  var todays = DB.orders.filter(function (o) {
+    return o.date === d;
+  });
+  var sold = todays.reduce(function (a, o) {
+    return a + num(o.total);
+  }, 0);
+  var got = DB.income
+    .filter(function (i) {
+      return i.date === d;
+    })
+    .reduce(function (a, i) {
+      return a + num(i.amount);
+    }, 0);
+  var week = new Date(Date.parse(d + 'T00:00:00Z') + 7 * 86400000).toISOString().slice(0, 10);
+  var due = DB.bookings.filter(function (b) {
+    return b.status !== 'Picked' && b.ready && b.ready <= week;
+  }).length;
+  var owed = DB.orders.reduce(function (a, o) {
+    return a + Math.max(0, num(o.balance));
+  }, 0);
+  var dateTxt = new Date(d + 'T12:00:00Z').toLocaleDateString(LANG === 'sw' ? 'sw-KE' : 'en-KE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Africa/Nairobi'
+  });
+  function tile(label, val) {
+    return '<div class="welcomeTile"><span>' + label + '</span><b>' + val + '</b></div>';
+  }
+  return (
+    '<div class="card welcomeCard"><div class="welcomeHead"><div><h2>' +
+    hi +
+    ', Loise</h2><p>' +
+    esc(dateTxt) +
+    ' · ' +
+    (LANG === 'sw' ? 'Karibu Mkulima Mdogo Seedlings' : 'Welcome back to Mkulima Mdogo Seedlings') +
+    '</p></div><svg class="ic welcomeIc"><use href="#i-sprout"/></svg></div><div class="welcomeTiles">' +
+    tile(LANG === 'sw' ? 'Mauzo ya leo' : "Today's sales", fmt(sold) + ' <small>(' + todays.length + ')</small>') +
+    tile(LANG === 'sw' ? 'Pesa iliyopokelewa leo' : 'Received today', fmt(got)) +
+    tile(LANG === 'sw' ? 'Bookings za wiki hii' : 'Bookings due this week', due) +
+    tile(LANG === 'sw' ? 'Madeni ya wateja' : 'Customers owe', fmt(owed)) +
+    '</div></div>'
+  );
 }

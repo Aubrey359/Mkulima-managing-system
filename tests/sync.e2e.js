@@ -342,8 +342,10 @@ async function handle(route, dev) {
   await sync(A);
   await sync(B);
   await sync(A);
-  assert.deepEqual(await q(A, () => DB.inv.map((i) => i.id).sort()), ['i1', 'i2']);
-  assert.deepEqual(await q(B, () => DB.inv.map((i) => i.id).sort()), ['i1', 'i2']);
+  // (Loise's device also adds a stock line for each catalogue product: inv-...)
+  assert.deepEqual(await q(A, () => DB.inv.map((i) => i.id).filter((id) => id.indexOf('inv-') !== 0).sort()), ['i1', 'i2']);
+  // (Loise's device also adds a stock line for each catalogue product: inv-...)
+  assert.deepEqual(await q(B, () => DB.inv.map((i) => i.id).filter((id) => id.indexOf('inv-') !== 0).sort()), ['i1', 'i2']);
 
   // 7. Sowing team: one tap, no password; sees sowing/stock but not money, customers or sales
   const C = await device('C');
@@ -358,7 +360,7 @@ async function handle(route, dev) {
     0,
     'sowing cannot see customers or sales'
   );
-  assert.equal(await q(C, () => DB.inv.length), 2, 'sowing sees stock');
+  assert.equal(await q(C, () => DB.inv.length), await q(A, () => DB.inv.length), 'sowing sees stock');
   await q(C, () => {
     DB.sowing.push({ id: 's1', variety: 'Zara F1', date: today() });
     saveDB();

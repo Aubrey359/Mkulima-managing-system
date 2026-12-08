@@ -31,7 +31,8 @@ var SYNC_COLLS = [
   'prop',
   'cat',
   'loanpay',
-  'payroll'
+  'payroll',
+  'seedpro'
 ];
 var SYNC_SHADOW_KEY = 'mk_sync_shadow',
   SYNC_LAST_KEY = 'mk_sync_last',
@@ -342,6 +343,7 @@ function syncNow() {
   )
     .then(function (changed) {
       syncPurgeExpenses();
+      if (typeof productsTidy === 'function' && productsTidy()) changed = true;
       SYNC.at = new Date();
       SYNC.err = '';
       syncShow('ok');

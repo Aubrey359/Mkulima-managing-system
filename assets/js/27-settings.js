@@ -262,6 +262,7 @@ function backup() {
     Suppliers: DB.sup,
     FollowUps: DB.follow,
     PriceHistory: DB.pricehist,
+    SeedPro: DB.seedpro || [],
     AuditTrail: DB.audit
   };
   for (var k in sheets) {
