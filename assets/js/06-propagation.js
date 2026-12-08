@@ -131,6 +131,36 @@ function propSave() {
     alert('Crop / variety?');
     return;
   }
+  var paidTotal = num(g('pj_paid'));
+  var date = g('pj_date'),
+    ready = g('pj_ready'),
+    notes = g('pj_notes'),
+    method = g('pj_method');
+  if (!dateOk(date) || (ready && !dateOk(ready))) {
+    alert('Check the dates — one of them does not look like a real date.');
+    return;
+  }
+  var grand = rows.reduce(function (a, r) {
+    return a + r.qty * r.rate;
+  }, 0);
+  if (paidTotal > grand) {
+    if (
+      !confirm(
+        'Paid ' +
+          fmt(paidTotal) +
+          ' is more than the total ' +
+          fmt(grand) +
+          '. Give back change of ' +
+          fmt(paidTotal - grand) +
+          ' and record ' +
+          fmt(grand) +
+          '?'
+      )
+    )
+      return;
+    paidTotal = grand;
+  }
+  if (busy('prop')) return;
   var c = DB.cust.find(function (x) {
     return x.name.toLowerCase() === name.toLowerCase();
   });
@@ -155,16 +185,12 @@ function propSave() {
     afTrack('loc', c.loc);
     logAudit('Added propagation client ' + name);
   }
-  var paidTotal = num(g('pj_paid'));
-  var date = g('pj_date'),
-    ready = g('pj_ready'),
-    notes = g('pj_notes'),
-    method = g('pj_method');
   var paidRemaining = paidTotal;
   rows.forEach(function (row, idx) {
     var total = row.qty * row.rate;
-    var paid = idx === 0 ? Math.min(paidRemaining, total) : 0;
-    if (idx === 0) paidRemaining -= paid;
+    // spread the payment over the jobs in order, so each job shows what was paid for it
+    var paid = Math.min(paidRemaining, total);
+    paidRemaining -= paid;
     var j = {
       id: uid(),
       no: nextNo('PRP'),
@@ -182,18 +208,19 @@ function propSave() {
       notes: notes
     };
     DB.prop.push(j);
+    if (paid > 0)
+      DB.income.push({
+        id: uid(),
+        date: date,
+        src: 'Propagation ' + j.no + ' — ' + c.name,
+        amount: paid,
+        method: method,
+        ref: 'prop:' + j.id
+      });
     afTrack('propvar', row.variety);
     afTrack('seedcompany', j.src);
     logAudit('Propagation job ' + j.no + ' — ' + c.name + ' — ' + row.variety + ' x' + row.qty);
   });
-  if (paidTotal > 0)
-    DB.income.push({
-      id: uid(),
-      date: date,
-      src: 'Propagation ' + (DB.prop[DB.prop.length - rows.length].no) + ' — ' + c.name,
-      amount: paidTotal,
-      method: method
-    });
   saveDB();
   rProp();
 }
@@ -367,7 +394,8 @@ function propPaySave(id) {
     date: document.getElementById('pp_d').value,
     src: 'Propagation ' + j.no + ' — ' + custName(j.custId),
     amount: amt,
-    method: document.getElementById('pp_m').value
+    method: document.getElementById('pp_m').value,
+    ref: 'prop:' + j.id
   });
   logAudit('Propagation payment ' + j.no + ' — ' + fmt(amt));
   saveDB();
@@ -378,8 +406,18 @@ function propDel(id) {
   var j = DB.prop.find(function (x) {
     return x.id === id;
   });
+  var inc = linkedIncome('prop', j);
   uiConfirm(
-    'Delete propagation job <b>' + esc(j.no) + '</b> for ' + esc(custName(j.custId)) + '?',
+    'Delete propagation job <b>' +
+      esc(j.no) +
+      '</b> for ' +
+      esc(custName(j.custId)) +
+      '?' +
+      (inc.length
+        ? '<br><br>The money recorded for it (<b>' +
+          fmt(incomeSum(inc)) +
+          '</b>) will be removed from Income.'
+        : ''),
     "propDoDel('" + id + "')"
   );
 }
@@ -387,6 +425,7 @@ function propDoDel(id) {
   var j = DB.prop.find(function (x) {
     return x.id === id;
   });
+  if (j) dropIncome(linkedIncome('prop', j));
   DB.prop = DB.prop.filter(function (x) {
     return x.id !== id;
   });

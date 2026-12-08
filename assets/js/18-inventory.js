@@ -119,9 +119,9 @@ function rInvList() {
           i.id +
           '\',1)">+ In</button> <button class="btn amber sm" onclick="invAdj(\'' +
           i.id +
-          '\',-1)">− Out</button> <button class="btn red sm" onclick="DB.inv=DB.inv.filter(function(x){return x.id!==\'' +
+          '\',-1)">− Out</button> <button class="btn red sm" onclick="invDel(\'' +
           i.id +
-          '\'});saveDB();rInvList()">x</button>'
+          '\')">x</button>'
       ];
     });
   document.getElementById('inv_tbl').innerHTML = tbl(
@@ -207,6 +207,27 @@ function invEdit(id) {
   );
 }
 
+function invDel(id) {
+  var it = DB.inv.find(function (x) {
+    return x.id === id;
+  });
+  if (!it) return;
+  uiConfirm(
+    'Delete stock line <b>' + esc(invLabel(it)) + '</b> (' + it.qty + ' ' + esc(it.unit) + ')?',
+    "invDelDo('" + id + "')"
+  );
+}
+function invDelDo(id) {
+  var it = DB.inv.find(function (x) {
+    return x.id === id;
+  });
+  DB.inv = DB.inv.filter(function (x) {
+    return x.id !== id;
+  });
+  if (it) logAudit('Deleted stock ' + invLabel(it) + ' (' + it.qty + ' ' + it.unit + ')');
+  saveDB();
+  rInvList();
+}
 function saveInvEdit(id) {
   var it = DB.inv.find(function (x) { return x.id === id; });
   if (!it) return;

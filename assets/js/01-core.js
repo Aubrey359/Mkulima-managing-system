@@ -839,3 +839,135 @@ function ppChoose(n) {
   closeModal();
   if (cb) cb(o.v);
 }
+
+/* ---------- Data-integrity helpers ---------- */
+// A real YYYY-MM-DD date in a sensible range (catches typos such as 0026-12-05)
+function dateOk(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))) return false;
+  var y = +String(s).slice(0, 4),
+    d = utcDay(s);
+  return y >= 2020 && y <= 2099 && d.toISOString().slice(0, 10) === s;
+}
+// Blocks a second tap on the same Save button while the first is still being handled
+var BUSY = {};
+function busy(key, ms) {
+  var now = Date.now();
+  if (BUSY[key] && now - BUSY[key] < (ms || 3000)) return true;
+  BUSY[key] = now;
+  return false;
+}
+// Last 9 digits of a Kenyan phone number, so 0712…, +254712… and 712… all match
+function phoneKey(p) {
+  var d = String(p || '').replace(/\D/g, '');
+  return d.length >= 9 ? d.slice(-9) : '';
+}
+function custByPhone(phone, exceptId) {
+  var k = phoneKey(phone);
+  if (!k) return null;
+  return (
+    DB.cust.find(function (c) {
+      return c.id !== exceptId && phoneKey(c.phone) === k;
+    }) || null
+  );
+}
+// Where an M-Pesa code has already been recorded, or '' if it is new
+function mpesaCodeUsed(code) {
+  code = String(code || '')
+    .trim()
+    .toUpperCase();
+  if (!code) return '';
+  var hit = (DB.income || []).find(function (i) {
+    return String(i.mpesa || '').toUpperCase() === code;
+  });
+  if (hit) return hit.src + ' (' + hit.date + ', ' + fmt(hit.amount) + ')';
+  var o = (DB.orders || []).find(function (o) {
+    return (
+      String(o.mpesa || '').toUpperCase() === code ||
+      (o.payments || []).some(function (p) {
+        return String(p.mpesa || '').toUpperCase() === code;
+      })
+    );
+  });
+  return o ? o.no + ' — ' + custName(o.custId) : '';
+}
+// Wording that older versions wrote into income descriptions, in English and Kiswahili
+function srcWords(k) {
+  var w = [t(k), EN[k], NAV[k] && NAV[k][1], typeof SW !== 'undefined' ? SW[k] : null];
+  return w.filter(function (x, i) {
+    return x && w.indexOf(x) === i;
+  });
+}
+// Income records that belong to an order, booking or propagation job.
+// New records carry ref ('orders:<id>' etc.); older ones are matched by their description.
+function linkedIncome(coll, rec) {
+  var ref = coll + ':' + rec.id,
+    out = (DB.income || []).filter(function (i) {
+      return i.ref === ref;
+    });
+  var free = function (i) {
+    return !i.ref && out.indexOf(i) < 0;
+  };
+  if (coll === 'orders') {
+    srcWords('receive').forEach(function (w) {
+      DB.income.forEach(function (i) {
+        if (free(i) && String(i.src).indexOf(w + ' ' + rec.no + ' — ') === 0) out.push(i);
+      });
+    });
+    var later = (rec.payments || []).reduce(function (a, p) {
+        return a + num(p.amount);
+      }, 0),
+      first = num(rec.paid) - later;
+    if (
+      first > 0 &&
+      !out.some(function (i) {
+        return i.ref === ref && !/^(Receive|Pokea)/.test(i.src);
+      })
+    ) {
+      var sale = null;
+      srcWords('sales').forEach(function (w) {
+        if (sale) return;
+        sale = DB.income.find(function (i) {
+          return (
+            free(i) &&
+            String(i.src) === w + ' — ' + custName(rec.custId) &&
+            i.date === rec.date &&
+            num(i.amount) === first
+          );
+        });
+      });
+      if (sale) out.push(sale);
+    }
+  } else if (coll === 'bookings' && num(rec.deposit) > 0 && !out.length) {
+    var dep = null;
+    srcWords('book').forEach(function (w) {
+      if (dep) return;
+      dep = DB.income.find(function (i) {
+        return (
+          free(i) &&
+          String(i.src) === w + ' deposit — ' + rec.cname &&
+          i.date === rec.date &&
+          num(i.amount) === num(rec.deposit)
+        );
+      });
+    });
+    if (dep) out.push(dep);
+  } else if (coll === 'prop' && rec.no) {
+    DB.income.forEach(function (i) {
+      if (free(i) && String(i.src).indexOf('Propagation ' + rec.no + ' — ') === 0) out.push(i);
+    });
+  }
+  return out;
+}
+function dropIncome(list) {
+  var ids = list.map(function (i) {
+    return i.id;
+  });
+  DB.income = DB.income.filter(function (i) {
+    return ids.indexOf(i.id) < 0;
+  });
+}
+function incomeSum(list) {
+  return list.reduce(function (a, i) {
+    return a + num(i.amount);
+  }, 0);
+}

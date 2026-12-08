@@ -161,6 +161,24 @@ function saveQuickCust() {
     alert(t('name') + '?');
     return;
   }
+  var same = custByPhone(document.getElementById('qc_phone').value);
+  if (
+    same &&
+    confirm(
+      'Phone ' +
+        same.phone +
+        ' already belongs to ' +
+        same.name +
+        '.\n\nOK = use ' +
+        same.name +
+        ' · Cancel = add a new customer anyway'
+    )
+  ) {
+    closeModal();
+    setCustField(same.id, same.name);
+    custAuto();
+    return;
+  }
   var loc = document.getElementById('qc_loc').value;
   afTrack('loc', loc);
   var nc = {
@@ -339,9 +357,32 @@ function saveOrder() {
     return;
   }
   if (!ok) return;
+  if (!dateOk(document.getElementById('o_date').value)) {
+    alert('Check the sale date — it does not look like a real date.');
+    return;
+  }
   // Ask before anything is written, so a wrong sale is never recorded by accident
   var _total = num(document.getElementById('o_total').value),
     _paid = num(document.getElementById('o_paid').value);
+  // Change given back is not income: never record more than the total as paid
+  if (_paid > _total) {
+    if (
+      !confirm(
+        'Paid ' +
+          fmt(_paid) +
+          ' is more than the total ' +
+          fmt(_total) +
+          '.\n\nGive back change of ' +
+          fmt(_paid - _total) +
+          '. The sale will be recorded as paid ' +
+          fmt(_total) +
+          '.\n\nOK = continue · Cancel = go back and fix it'
+      )
+    )
+      return;
+    _paid = _total;
+    document.getElementById('o_paid').value = _total;
+  }
   var _who = custId
     ? custName(custId)
     : (document.getElementById('o_custq').value || '').trim() || 'Walk-in Customer';
@@ -372,6 +413,17 @@ function saveOrder() {
     alert('That M-Pesa code does not look right (e.g. SJK4ABC123)');
     return;
   }
+  var used = mpesaCodeUsed(mref);
+  if (used) {
+    alert(
+      'M-Pesa code ' +
+        mref +
+        ' has already been recorded for:\n' +
+        used +
+        "\n\nEach M-Pesa payment has its own code. Check the customer's SMS."
+    );
+    return;
+  }
   if (
     mpesaSel &&
     !mref &&
@@ -379,6 +431,22 @@ function saveOrder() {
     !confirm('No M-Pesa code entered. Save the sale without it?')
   )
     return;
+  if (!custId) {
+    var same = custByPhone(document.getElementById('o_phone').value);
+    if (
+      same &&
+      confirm(
+        'Phone ' +
+          same.phone +
+          ' already belongs to ' +
+          same.name +
+          '.\n\nOK = record this sale for ' +
+          same.name +
+          ' · Cancel = add a new customer'
+      )
+    )
+      custId = same.id;
+  }
   if (!custId) {
     var cn = (document.getElementById('o_custq').value || '').trim() || 'Walk-in Customer';
     var nc = {
@@ -406,9 +474,12 @@ function saveOrder() {
   if (df && document.getElementById('o_hand') && document.getElementById('o_hand').value === 'later') delivFee = num(df.value);
   var total = sub - disc + vat + delivFee,
     paid = num(document.getElementById('o_paid').value);
-  var pay = document.getElementById('o_pay').value;
+  if (paid > total) paid = total;
+  var pay = document.getElementById('o_pay').value,
+    payMethod = pay;
   if (paid < total) pay = t('credit');
-  var mcode = null;
+  var mcode = null,
+    oid = uid();
   if (paid > 0) {
     if (mpesaSel) mcode = mref || null;
     DB.income.push({
@@ -416,12 +487,14 @@ function saveOrder() {
       date: document.getElementById('o_date').value,
       src: t('sales') + ' — ' + custName(custId),
       amount: paid,
-      method: pay,
-      mpesa: mcode
+      // the way the money actually came in, even when part of the sale is on credit
+      method: payMethod === t('credit') || payMethod === 'Credit' ? t('cash') : payMethod,
+      mpesa: mcode,
+      ref: 'orders:' + oid
     });
   }
   var o = {
-    id: uid(),
+    id: oid,
     no: nextNo('RCP'),
     date: document.getElementById('o_date').value,
     custId: custId,
@@ -766,12 +839,47 @@ function savePay(id) {
     alert(t('amount') + '?');
     return;
   }
-  if (amt > num(o.balance) && !confirm('Amount exceeds balance (' + fmt(o.balance) + '). Continue?')) return;
+  if (amt > num(o.balance)) {
+    if (num(o.balance) <= 0) {
+      alert('This order is already fully paid.');
+      return;
+    }
+    if (
+      !confirm(
+        'Amount ' +
+          fmt(amt) +
+          ' is more than the balance ' +
+          fmt(o.balance) +
+          '.\n\nGive back change of ' +
+          fmt(amt - num(o.balance)) +
+          '. Only ' +
+          fmt(o.balance) +
+          ' will be recorded.\n\nOK = continue'
+      )
+    )
+      return;
+    amt = num(o.balance);
+  }
+  if (!dateOk(document.getElementById('pay_d').value)) {
+    alert('Check the payment date — it does not look like a real date.');
+    return;
+  }
   var m = document.getElementById('pay_m').value,
     d = document.getElementById('pay_d').value,
     mref = m === 'M-Pesa' ? (document.getElementById('pay_mref').value || '').trim().toUpperCase() : '';
   if (mref && !mpesaCodeOk(mref)) {
     alert('That M-Pesa code does not look right (e.g. SJK4ABC123)');
+    return;
+  }
+  var usedP = mpesaCodeUsed(mref);
+  if (usedP) {
+    alert(
+      'M-Pesa code ' +
+        mref +
+        ' has already been recorded for:\n' +
+        usedP +
+        "\n\nEach M-Pesa payment has its own code. Check the customer's SMS."
+    );
     return;
   }
   o.paid = num(o.paid) + amt;
@@ -785,7 +893,8 @@ function savePay(id) {
     src: t('receive') + ' ' + o.no + ' — ' + custName(o.custId),
     amount: amt,
     method: m,
-    mpesa: mc
+    mpesa: mc,
+    ref: 'orders:' + o.id
   });
   logAudit('Payment received ' + o.no + ' — ' + fmt(amt) + ' (' + m + ')');
   saveDB();
@@ -853,14 +962,62 @@ function printOrderBook() {
   );
 }
 function delOrder(id) {
-  if (!confirm(t('delete') + '?')) return;
   var o = DB.orders.find(function (x) {
     return x.id === id;
   });
-  DB.orders = DB.orders.filter(function (o) {
-    return o.id !== id;
+  if (!o) return;
+  var inc = linkedIncome('orders', o),
+    stock = (o.items || []).filter(function (x) {
+      return x.itemId;
+    });
+  uiConfirm(
+    'Delete order <b>' +
+      esc(o.no) +
+      '</b> for ' +
+      esc(custName(o.custId)) +
+      ' (' +
+      fmt(o.total) +
+      ')?' +
+      (inc.length
+        ? '<br><br>The money recorded for it (<b>' +
+          fmt(incomeSum(inc)) +
+          '</b>, ' +
+          inc.length +
+          ' payment' +
+          (inc.length > 1 ? 's' : '') +
+          ') will be removed from Income.'
+        : '') +
+      (stock.length ? '<br>Its items will be put back into stock.' : ''),
+    "delOrderDo('" + id + "')"
+  );
+}
+function delOrderDo(id) {
+  var o = DB.orders.find(function (x) {
+    return x.id === id;
   });
-  logAudit('Deleted order ' + (o ? o.no : id));
+  if (!o) return;
+  var inc = linkedIncome('orders', o);
+  dropIncome(inc);
+  (o.items || []).forEach(function (x) {
+    var iv =
+      x.itemId &&
+      DB.inv.find(function (i) {
+        return i.id === x.itemId;
+      });
+    if (iv) iv.qty = num(iv.qty) + num(x.qty);
+  });
+  DB.orders = DB.orders.filter(function (x) {
+    return x.id !== id;
+  });
+  logAudit(
+    'Deleted order ' +
+      o.no +
+      ' — ' +
+      custName(o.custId) +
+      ' — ' +
+      fmt(o.total) +
+      (inc.length ? ' (removed ' + fmt(incomeSum(inc)) + ' income)' : '')
+  );
   saveDB();
   applyOrderFilters();
 }
