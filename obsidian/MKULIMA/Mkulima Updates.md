@@ -9,6 +9,13 @@ updated: 2026-12-08
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 
+## 2026-12-08: Propagation totals, receipts, Via, Already delivered (live)
+- **Propagation:** every variety row shows its own fee, and the total fee, paid and balance update as rows are added, changed or removed. Money paid is now spread across the jobs in order (it used to go only to the first job, so anything over its fee was lost from the records). Paying more than the total fee asks before recording only the total.
+- **Receipts:** the PAID/CREDIT stamp and the customer signature line are gone. "Served by" stays. Invoices and quotations keep theirs.
+- **"Contacted via" is now "Via"** (Kupitia in Swahili), everywhere the label appears.
+- **Sales:** a third handover choice, **Already delivered**, takes the destination, delivery price and date delivered. The order is saved as delivered, shows as "Delivered" in the order book and creates no delivery reminder.
+- Merged into `main` (commit `b5f3d78`).
+
 ## 2026-12-08: Product clean-up ran on the live data
 - Loise opened the new version and the one-off clean-up ran (audit trail entry "Tidied products"): **110 duplicate catalogue entries removed, 1 stock line merged, 61 catalogue products added to stock, 10 sold product names unified**.
 - Live counts afterwards: catalogue 62 (was 172), stock lines 72 (was 12).
