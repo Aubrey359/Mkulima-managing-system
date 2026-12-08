@@ -1,7 +1,7 @@
 /* ================= PAGE HINTS ================= */
 var HINTS = {
   seedpro:
-    'SeedPro is a separate company: record the SeedPro products we sell for them and the money we send over. None of it counts in Mkulima sales, income or reports.',
+    'SeedPro is a separate company: record the SeedPro foliars and fertilizers we sell for them and the money we send over. None of it counts in Mkulima sales, income or reports.',
   dash: 'Money in vs out this month, your team\u2019s sales performance, credit customers owe, and pending bookings \u2014 all at a glance.',
   sales:
     'Record direct (walk-in) sales here \u2014 add a new customer on the spot, apply discounts or VAT, and the receipt prints automatically. Use the Order Book tab to search orders, settle credit payments, print receipts again, and flag orders that need follow-up when a worker is away.',

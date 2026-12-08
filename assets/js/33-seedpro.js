@@ -80,7 +80,7 @@ function rSeedpro() {
       })
       .join('') +
     '</datalist></div>' +
-    '<div><label>SeedPro product</label><input id="sp_prod" list="sp_prod_dl" placeholder="e.g. Tomato seedlings" oninput="spProdAuto()"><datalist id="sp_prod_dl">' +
+    '<div><label>SeedPro product</label><input id="sp_prod" list="sp_prod_dl" placeholder="e.g. Foliar feed 1 L, NPK fertilizer 50 kg" oninput="spProdAuto()"><datalist id="sp_prod_dl">' +
     prods
       .map(function (p) {
         return '<option value="' + esc(p.name) + '">';

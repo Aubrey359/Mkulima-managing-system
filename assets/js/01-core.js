@@ -259,7 +259,7 @@ var TIPS = {
   emp: 'Staff records, salaries, loans & advances (Loise only)',
   att: 'Daily attendance: present, absent or on leave',
   purch: 'Suppliers and purchases — restocks add to inventory',
-  seedpro: 'SeedPro products we sell for them, and the money sent over — kept out of Mkulima sales',
+  seedpro: 'SeedPro foliars and fertilizers we sell for them, and the money sent over — kept out of Mkulima sales',
   rep: 'One-click printable reports including the daily Z-summary',
   set: 'Passwords, appearance themes, backups and data tools'
 };
