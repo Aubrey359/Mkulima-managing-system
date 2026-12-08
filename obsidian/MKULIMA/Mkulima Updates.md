@@ -1,0 +1,31 @@
+---
+tags:
+  - mkulima
+  - changelog
+updated: 2026-12-08
+---
+
+# Mkulima Updates
+
+Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
+
+## 2026-12-08: Products, receipts, welcome card, SeedPro (live)
+- Catalogue duplicates removed; new devices can't add them back.
+- Loise can add a **new product with several varieties**, or a **variety** to an existing crop.
+- Every catalogue product has **one stock line**.
+- Products sold under different spellings are **merged into one name**.
+- The **sales picker** shows each product once, with its stock count.
+- Loise can **edit** a receipt (seller, payment method, M-Pesa code) or **delete** it; deleting also removes its income and puts back stock. Sales can no longer edit or delete receipts.
+- **Welcome card** for Loise on the dashboard.
+- New **SeedPro** page, kept out of Mkulima totals (see [[Mkulima Modules#SeedPro]]).
+- Merged into `main` (commit `6da024f`).
+
+## 2026-12-08: Data restored
+- Restored **1,620 records** from the 6 December Excel backup. Only missing records were added; nothing entered since 4 December was changed.
+- Orders with several products show one "Restored from backup" line, because the Excel backup doesn't keep product lines.
+
+## 2026-12-07: Phone layout fix (live)
+- Sowing Book, Dashboard and Accounting no longer run off the side of phone screens.
+
+## 2026-12-04: Supabase project replaced
+- *shamba-sokoni* was deleted and a new project started. Records from before 4 December were missing until the restore above.

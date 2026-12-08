@@ -1,0 +1,28 @@
+---
+tags:
+  - mkulima
+  - modules
+---
+
+# Mkulima Modules
+
+Back to [[Mkulima]]. Who sees each page is in [[Mkulima Roles & Access]].
+
+- **Dashboard**: money in and out this month, credit owed, pending bookings, team performance. Loise also gets a **welcome card** with today's sales, money received, bookings due this week and what customers owe.
+- **Sales**: record sales, print receipts and invoices, collect credit payments, browse the order book. Loise can **edit** a receipt's seller, payment method and M-Pesa code, or **delete** it.
+- **Bookings**: customers who pay a deposit now and pick up later.
+- **Inventory**: stock lines (crop plus variety). Every catalogue product has one stock line.
+- **Catalogue**: every product and variety with its standard price. Loise can add a **new product with several varieties**, or a **variety** to an existing crop.
+- **Sowing Book**: what was planted and when, with a calendar of when it will be ready.
+- **Propagation**: customers who bring their own seeds.
+- **Manure**: goat manure sales.
+- **Customers**: directory, price history, follow-ups, statements.
+- **Accounting**: income, expenses, sales per employee.
+- **Employees**: staff, salaries, loans and payroll.
+- **Attendance**: daily present, leave or absent.
+- **Purchasing**: suppliers and restocks.
+- **Reports**: printable reports, including the daily summary.
+- **Settings**: passwords, theme, backups, restore.
+
+## SeedPro
+Sales of [[SeedPro]] products made on SeedPro's behalf, and the money sent over to them. The page shows the balance still to send, a printable statement and an Excel export. **None of it counts in Mkulima sales, income, the dashboard or reports.**
