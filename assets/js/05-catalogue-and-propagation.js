@@ -75,36 +75,81 @@ function rCatList() {
   }
   document.getElementById('cat_list').innerHTML = g.order
     .map(function (name) {
+      // One line per variety: name and description on the left, price and buttons on the right
+      // (stacks on a phone, so nothing scrolls sideways)
       var rows = g.groups[name].map(function (c) {
-        return [
-          esc(c.name),
-          '<b>' + fmtP(c.price) + (isManure(c.name) ? ' / sack' : '') + '</b>',
-          isLoise()
-            ? '<button class="btn gray sm" onclick="catForm(\'' +
+        return (
+          '<div class="catRow"><div class="catMain"><b>' +
+          esc(c.name) +
+          '</b>' +
+          (c.desc ? '<div class="catDesc">' + esc(c.desc) + '</div>' : '') +
+          '<div class="catFacts">In stock ' +
+          catStock(c) +
+          (num(c.days) > 0 ? ' &nbsp;·&nbsp; Ready in <b>' + num(c.days) + ' days</b>' : '') +
+          '</div></div><div class="catSide"><b class="catPrice">' +
+          fmtP(c.price) +
+          (isManure(c.name) ? ' / sack' : '') +
+          '</b>' +
+          (isLoise()
+            ? '<span class="catBtns"><button class="btn gray sm" onclick="catForm(\'' +
               c.id +
               '\')">' +
               t('edit') +
               '</button> <button class="btn red sm" onclick="catDel(\'' +
               c.id +
-              '\')">x</button>'
-            : ''
-        ];
+              '\')">x</button></span>'
+            : '') +
+          '</div></div>'
+        );
       });
+      var prices = g.groups[name].map(function (c) {
+          return num(c.price);
+        }),
+        lo = Math.min.apply(null, prices),
+        hi = Math.max.apply(null, prices),
+        stock = g.groups[name].reduce(function (a, c) {
+          var iv = invFor(catLabel(c));
+          return a + (iv ? num(iv.qty) : 0);
+        }, 0);
       return (
         '<div class="card" style="margin:10px 0"><h3 class="rowflex" style="justify-content:space-between;align-items:center"><span><svg class="ic"><use href="#i-sprout"/></svg> ' +
         esc(name) +
         ' <span class="badge gr">' +
         g.groups[name].length +
+        (g.groups[name].length === 1 ? ' variety' : ' varieties') +
         '</span></span>' +
         (isLoise()
-          ? '<button class="btn gray sm" data-g="' + esc(name) + '" onclick="catForm(\'\',this.dataset.g)">+ Variety</button>'
+          ? '<button class="btn gray sm" data-g="' +
+            esc(name) +
+            '" onclick="catForm(\'\',this.dataset.g)">+ Variety</button>'
           : '') +
         '</h3>' +
-        tbl(['Variety', 'Price / seedling', ''], rows) +
+        '<p class="catSum">Price ' +
+        (lo === hi ? fmtP(lo) : fmtP(lo) + ' – ' + fmtP(hi)) +
+        ' &nbsp;·&nbsp; ' +
+        stock.toLocaleString('en-KE') +
+        ' in stock</p>' +
+        '<div class="catRows">' +
+        rows.join('') +
+        '</div>' +
         '</div>'
       );
     })
     .join('');
+}
+// Stock on hand for a catalogue variety (from its Inventory line)
+function catStock(c) {
+  var iv = invFor(catLabel(c));
+  if (!iv) return '<span class="muted">—</span>';
+  var q = num(iv.qty);
+  return (
+    '<span class="badge ' +
+    (q <= 0 ? 'r' : 'g') +
+    '">' +
+    q.toLocaleString('en-KE') +
+    (iv.unit ? ' ' + esc(iv.unit) : '') +
+    '</span>'
+  );
 }
 function catForm(id, group) {
   var c = id
@@ -132,7 +177,12 @@ function catForm(id, group) {
       esc(c.name) +
       '"></div><div><label>Price (KES)</label><input type="number" step="0.5" id="cg_price" value="' +
       c.price +
+      '"></div><div><label>Days to be ready</label><input type="number" min="0" id="cg_days" placeholder="e.g. 30" value="' +
+      (num(c.days) > 0 ? num(c.days) : '') +
       '"></div></div>' +
+      '<div><label>Description (what it is good for, notes for customers)</label><textarea id="cg_desc" rows="2" placeholder="e.g. Heat tolerant, firm fruits, good for open field">' +
+      esc(c.desc || '') +
+      '</textarea></div>' +
       '<div class="mt"><button class="btn" onclick="catSave(\'' +
       (id || '') +
       '\')"><svg class="ic"><use href="#i-save"/></svg> ' +
@@ -145,7 +195,9 @@ function catForm(id, group) {
 function catSave(id) {
   var g = document.getElementById('cg_group').value.trim(),
     n = document.getElementById('cg_name').value.trim(),
-    p = Number(document.getElementById('cg_price').value);
+    p = Number(document.getElementById('cg_price').value),
+    days = Math.max(0, Math.round(num(document.getElementById('cg_days').value))),
+    desc = document.getElementById('cg_desc').value.trim();
   if (!g || !n || !(p >= 0)) {
     alert('Crop, variety and price are all needed');
     return;
@@ -172,9 +224,11 @@ function catSave(id) {
     c.group = g;
     c.name = n;
     c.price = p;
+    c.days = days || '';
+    c.desc = desc;
     logAudit('Edited catalogue: ' + catLabel(c) + ' → KES ' + p);
   } else {
-    DB.cat.push({ id: uid(), group: g, name: n, price: p });
+    DB.cat.push({ id: uid(), group: g, name: n, price: p, days: days || '', desc: desc });
     logAudit('Added to catalogue: ' + g + ' — ' + n + ' KES ' + p);
   }
   catToInv();
@@ -204,14 +258,19 @@ function printPriceList() {
   var rows = [];
   g.order.forEach(function (name) {
     g.groups[name].forEach(function (c, i) {
-      rows.push([i === 0 ? '<b>' + esc(name) + '</b>' : '', esc(c.name), fmtP(c.price)]);
+      rows.push([
+        i === 0 ? '<b>' + esc(name) + '</b>' : '',
+        esc(c.name) + (c.desc ? '<div style="font-size:10px;color:#555">' + esc(c.desc) + '</div>' : ''),
+        num(c.days) > 0 ? num(c.days) + ' days' : '',
+        fmtP(c.price)
+      ]);
     });
   });
   printHTML(
     '<h2>Seedling Price List — ' +
       today() +
       '</h2>' +
-      tbl(['Crop', 'Variety', 'Price per seedling'], rows) +
+      tbl(['Crop', 'Variety', 'Ready in', 'Price per seedling'], rows) +
       '<p style="font-size:11px;margin-top:8px;color:#555">All prices in Kenya Shillings (KES).</p>'
   );
 }

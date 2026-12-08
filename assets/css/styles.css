@@ -2243,3 +2243,174 @@ button {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* ===== bookings as cards (no sideways scrolling) ===== */
+.bkList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+.bkCard {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--card);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bkHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.bkCust {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.bkItems {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px dashed var(--line);
+  border-bottom: 1px dashed var(--line);
+  padding: 4px 0;
+}
+.bkItem {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 10px;
+  padding: 5px 0;
+}
+.bkItem + .bkItem {
+  border-top: 1px solid var(--line);
+}
+.bkName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.bkQty {
+  grid-column: 1;
+  font-size: 12px;
+  color: var(--muted);
+}
+.bkAmt {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  white-space: nowrap;
+}
+.bkMoney {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.bkMoney > div {
+  background: var(--bg2);
+  border-radius: 8px;
+  padding: 6px 8px;
+  min-width: 0;
+}
+.bkMoney span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.bkMoney b {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.bkMoney b.ok {
+  color: var(--green2);
+}
+.bkMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.bkMeta .ic {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+.bkActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 560px) {
+  .bkList {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ===== catalogue detail ===== */
+.catDesc {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+  margin-top: 2px;
+  white-space: normal;
+  max-width: 340px;
+}
+.catSum {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: -4px 0 8px;
+}
+
+.muted {
+  color: var(--muted);
+}
+.catRows {
+  border-top: 1px solid var(--line);
+}
+.catRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.catMain {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.catMain > b {
+  overflow-wrap: anywhere;
+}
+.catFacts {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.catFacts .badge {
+  font-size: 11px;
+}
+.catSide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.catPrice {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.catBtns {
+  display: inline-flex;
+  gap: 4px;
+}
+@media (max-width: 480px) {
+  .catRow {
+    flex-wrap: wrap;
+  }
+  .catSide {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

@@ -161,8 +161,35 @@ var DEPARTMENTS = [
 ];
 var RANKS = DEPARTMENTS.slice();
 var LOGO_ICON = 'assets/logo-160.png';
-// Load the logo now so it is ready when a receipt is printed
-new Image().src = LOGO_ICON;
+/* Printouts use the logo as an embedded picture (a data URL) so it always comes out:
+ offline, on a phone, or when the browser has not loaded the file yet. The copy is kept
+ on the device so it is there straight away the next time the app opens. */
+var LOGO_SRC = (function () {
+  try {
+    return localStorage.getItem('mk_logo_data') || LOGO_ICON;
+  } catch (e) {
+    return LOGO_ICON;
+  }
+})();
+(function () {
+  var img = new Image();
+  img.onload = function () {
+    try {
+      var c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      var d = c.toDataURL('image/png');
+      if (d.length > 100) {
+        LOGO_SRC = d;
+        try {
+          localStorage.setItem('mk_logo_data', d);
+        } catch (e) {}
+      }
+    } catch (e) {}
+  };
+  img.src = LOGO_ICON;
+})();
 var COMPANY = {
   name: 'MKULIMA SEEDLINGS LIMITED',
   email: 'mkulimaseedlings@gmail.com',
@@ -357,7 +384,12 @@ function loadDB() {
     if (!DB.cat.length)
       DB.cat = CAT_SEED.map(function (r) {
         // Same id on every device, so two devices seeding the catalogue never make two copies
-        return { id: 'cat-' + prodKey(r[0] + ' ' + r[1]).replace(/ /g, '-'), group: r[0], name: r[1], price: r[2] };
+        return {
+          id: 'cat-' + prodKey(r[0] + ' ' + r[1]).replace(/ /g, '-'),
+          group: r[0],
+          name: r[1],
+          price: r[2]
+        };
       });
     DB.meta.catSeeded = true;
   }
@@ -551,7 +583,7 @@ function closeModal() {
 function coHeader() {
   return (
     '<div style="background:#14532d;color:#fff;text-align:center;padding:12px 14px;border-radius:8px;margin-bottom:12px"><span style="background:#fff;border-radius:50%;padding:5px;display:inline-flex;vertical-align:middle;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.35)"><img src="' +
-    LOGO_ICON +
+    LOGO_SRC +
     '" style="width:40px;height:40px;display:block"></span><h1 style="font-size:18px;color:#fff;display:inline-block;vertical-align:middle;letter-spacing:.3px">' +
     esc(COMPANY.name) +
     '</h1><div style="font-size:11px;color:#bbf7d0;font-style:italic;margin:2px 0 4px">"' +
@@ -567,7 +599,7 @@ function coHeader() {
   );
 }
 function pwMark() {
-  return '<div id="pwMark"><img src="' + LOGO_ICON + '" alt=""></div>' + wmTiles();
+  return '<div id="pwMark"><img src="' + LOGO_SRC + '" alt=""></div>' + wmTiles();
 }
 // Repeated company-name watermark spread over the whole printed page
 function wmTiles() {
@@ -625,6 +657,7 @@ function pdfText(v) {
 }
 // The logo as a data URL for the PDF (null when the browser will not allow it, e.g. a file:// page)
 function pdfLogo() {
+  if (/^data:image\/png/.test(LOGO_SRC)) return Promise.resolve(LOGO_SRC);
   return new Promise(function (ok) {
     var img = new Image();
     img.onload = function () {
@@ -775,7 +808,9 @@ function invLabel(i) {
   return i.variety ? i.name + ' — ' + i.variety : i.name;
 }
 function invByName(n) {
-  n = String(n || '').trim().toLowerCase();
+  n = String(n || '')
+    .trim()
+    .toLowerCase();
   if (!n) return null;
   return (
     DB.inv.find(function (i) {
@@ -801,7 +836,12 @@ function ppOptions(q) {
     shown[k] = 1;
     if (q && l.toLowerCase().indexOf(q) < 0) return;
     var iv = invFor(l);
-    out.push({ v: 'c:' + c.id, l: l, p: c.price, s: iv && num(iv.qty) > 0 ? num(iv.qty) + ' ' + iv.unit + ' in stock' : 'catalogue' });
+    out.push({
+      v: 'c:' + c.id,
+      l: l,
+      p: c.price,
+      s: iv && num(iv.qty) > 0 ? num(iv.qty) + ' ' + iv.unit + ' in stock' : 'catalogue'
+    });
   });
   DB.inv.forEach(function (i) {
     var l = invLabel(i),
@@ -831,19 +871,21 @@ function ppList() {
   var q = (document.getElementById('pp_q') || {}).value || '';
   PP.list = ppOptions(q);
   box.innerHTML = PP.list.length
-    ? PP.list.map(function (o, n) {
-        return (
-          '<div class="ppRow" onclick="ppChoose(' +
-          n +
-          ')"><b>' +
-          esc(o.l) +
-          '</b><br><small>' +
-          fmtP(o.p) +
-          ' · ' +
-          esc(o.s) +
-          '</small></div>'
-        );
-      }).join('')
+    ? PP.list
+        .map(function (o, n) {
+          return (
+            '<div class="ppRow" onclick="ppChoose(' +
+            n +
+            ')"><b>' +
+            esc(o.l) +
+            '</b><br><small>' +
+            fmtP(o.p) +
+            ' · ' +
+            esc(o.s) +
+            '</small></div>'
+          );
+        })
+        .join('')
     : '<div class="empty">' + t('nothing') + '</div>';
 }
 function ppChoose(n) {

@@ -157,10 +157,14 @@ function genRep(type) {
           ['<b>' + t('receive') + 'd ' + t('total') + '</b>', '<b>' + fmt(received) + '</b>'],
           [t('credit') + ' (' + (LANG === 'sw' ? 'deni mpya' : 'issued') + ')', fmt(creditIssued)]
         ]
-        .concat(isLoise() ? [[t('expenses'), fmt(expD)]] : [])
-        .concat([
-          ['<b>Net' + (isLoise() ? ' (received - expenses)' : '') + '</b>', '<b>' + fmt(isLoise() ? received - expD : received) + '</b>']
-        ])) +
+          .concat(isLoise() ? [[t('expenses'), fmt(expD)]] : [])
+          .concat([
+            [
+              '<b>Net' + (isLoise() ? ' (received - expenses)' : '') + '</b>',
+              '<b>' + fmt(isLoise() ? received - expD : received) + '</b>'
+            ]
+          ])
+      ) +
       (isLoise()
         ? '<p style="font-size:11px;margin-top:6px">' +
           t('acc') +
@@ -208,13 +212,13 @@ function genRep(type) {
   } else if (type === 'att') {
     title = t('att') + ' — ' + m;
     body = tbl(
-      [t('date'), t('employee'), t('status'), 'In', 'Out'],
+      [t('date'), t('employee'), t('status'), 'Time in / back on'],
       DB.att
         .filter(function (a) {
           return monthOf(a.date) === m;
         })
         .map(function (a) {
-          return [a.date, empName(a.empId), t(a.status.toLowerCase()), a.in, a.out];
+          return [a.date, empName(a.empId), t(a.status.toLowerCase()), attInfo(a) || '—'];
         })
     );
   } else if (type === 'sow') {

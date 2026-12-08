@@ -270,7 +270,7 @@ const LIBS = {
   await p.evaluate(() => {
     go('att');
     const b = [...document.querySelectorAll('.main button')].find((x) =>
-      /exportRows/.test(x.getAttribute('onclick') || '')
+      /exportRows|attExport/.test(x.getAttribute('onclick') || '')
     );
     b && b.click();
   });
@@ -334,9 +334,10 @@ const LIBS = {
   const named = path.join(require('os').tmpdir(), bk.suggestedFilename());
   fs.copyFileSync(bkPath, named);
   // restoring asks for confirmation, says "Restored", then reloads the page: wait for each step
+  const reloaded = p2.waitForEvent('load', { timeout: 20000 }).catch(() => null);
   await fileInput.setInputFiles(named);
   await Promise.race([restoredDialog, new Promise((r) => setTimeout(r, 15000))]);
-  await p2.waitForLoadState('load');
+  await reloaded;
   await p2
     .waitForFunction(() => typeof DB !== 'undefined' && DB && DB.orders.length > 0, null, { timeout: 15000 })
     .catch(() => {});

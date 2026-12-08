@@ -385,7 +385,8 @@ function bSaveQuickCust() {
   closeModal();
   bSetCust(nc.id, nc.name);
 }
-var BK_PAGE = 1, BK_PAGE_SIZE = 10;
+var BK_PAGE = 1,
+  BK_PAGE_SIZE = 10;
 function changeBKPage(d) {
   BK_PAGE += d;
   rBookList();
@@ -412,71 +413,109 @@ function rBookList() {
   if (BK_PAGE < 1) BK_PAGE = 1;
   var start = (BK_PAGE - 1) * BK_PAGE_SIZE;
   var pageList = list.slice(start, start + BK_PAGE_SIZE);
-  var rows = pageList.map(function (b) {
-      var total = bookTotal(b),
-        bal = total - num(b.deposit);
-      return [
-        b.date,
-        '<b>' + esc(b.cname) + '</b>',
-        bookItems(b)
-          .map(function (x) {
-            return esc(x.name) + ' ×' + x.qty + ' @ ' + fmt(x.price);
-          })
-          .join('<br>'),
-        b.qty,
-        fmt(total),
-        fmt(b.deposit),
-        bal > 0
-          ? '<span class="low">' + fmt(bal) + '</span>'
-          : '<svg class="ic"><use href="#i-check"/></svg>',
-        (b.ready || '—') +
-          (b.type === 'Delivery'
-            ? '<br><span class="badge b"><svg class="ic"><use href="#i-truck"/></svg> ' +
-              esc(b.addr || 'Delivery') +
-              '</span>'
-            : ''),
-        esc(empName(b.empId)),
-        esc(b.comm),
-        bookBadge(b),
-        '<button class="btn sm" onclick="bookSet(\'' +
+  // One card per booking: each product on its own line, money and pick-up details in
+  // short labelled boxes. Cards wrap to the screen, so nothing scrolls sideways on a phone.
+  var cards = pageList.map(function (b) {
+    var total = bookTotal(b),
+      bal = total - num(b.deposit);
+    var items = bookItems(b)
+      .map(function (x) {
+        return (
+          '<div class="bkItem"><span class="bkName">' +
+          esc(x.name || '—') +
+          '</span><span class="bkQty">' +
+          num(x.qty).toLocaleString('en-KE') +
+          ' × ' +
+          fmt(num(x.price)) +
+          '</span><b class="bkAmt">' +
+          fmt(num(x.qty) * num(x.price)) +
+          '</b></div>'
+        );
+      })
+      .join('');
+    var meta = [
+      '<span><svg class="ic"><use href="#i-calendar"/></svg> ' +
+        t('date') +
+        ': ' +
+        esc(b.date || '—') +
+        '</span>',
+      '<span><svg class="ic"><use href="#i-clock"/></svg> Pick-up: <b>' + esc(b.ready || '—') + '</b></span>'
+    ];
+    if (b.type === 'Delivery')
+      meta.push(
+        '<span class="badge b"><svg class="ic"><use href="#i-truck"/></svg> ' +
+          esc(b.addr || 'Delivery') +
+          '</span>'
+      );
+    if (b.empId) meta.push('<span>' + t('tended') + ': ' + esc(empName(b.empId)) + '</span>');
+    if (b.comm) meta.push('<span>' + t('communicated') + ': ' + esc(b.comm) + '</span>');
+    return (
+      '<div class="bkCard"><div class="bkHead"><b class="bkCust">' +
+      esc(b.cname || '—') +
+      '</b>' +
+      bookBadge(b) +
+      '</div><div class="bkItems">' +
+      items +
+      '</div><div class="bkMoney"><div><span>' +
+      t('amount') +
+      '</span><b>' +
+      fmt(total) +
+      '</b></div><div><span>Deposit</span><b>' +
+      fmt(b.deposit) +
+      '</b></div><div><span>' +
+      t('balance') +
+      '</span><b' +
+      (bal > 0 ? ' class="low">' + fmt(bal) : ' class="ok">Paid') +
+      '</b></div></div><div class="bkMeta">' +
+      meta.join('') +
+      '</div><div class="bkActs"><button class="btn sm" onclick="bookSet(\'' +
+      b.id +
+      "','Ready')\">" +
+      t('ready') +
+      '</button> <button class="btn gray sm" onclick="bookSet(\'' +
+      b.id +
+      "','Picked')\">" +
+      (b.type === 'Delivery' ? '<svg class="ic"><use href="#i-truck"/></svg> Delivered' : t('picked')) +
+      '</button> ' +
+      (b.status !== 'Picked'
+        ? '<button class="btn amber sm" onclick="reschedModal(\'book\',\'' +
           b.id +
-          "','Ready')\">" +
-          t('ready') +
-          '</button> <button class="btn gray sm" onclick="bookSet(\'' +
-          b.id +
-          "','Picked')\">" +
-          (b.type === 'Delivery' ? '<svg class="ic"><use href="#i-truck"/></svg> Delivered' : t('picked')) +
-          '</button> ' +
-          (b.status !== 'Picked'
-            ? '<button class="btn amber sm" onclick="reschedModal(\'book\',\'' +
-              b.id +
-              '\')"><svg class="ic"><use href="#i-calendar"/></svg> Reschedule</button> '
-            : '') +
-          '<button class="btn red sm" onclick="DB.bookings=DB.bookings.filter(function(x){return x.id!==\'' +
-          b.id +
-          '\'});saveDB();rBookList()">x</button>'
-      ];
-    });
-  document.getElementById('book_tbl').innerHTML = tbl(
-    [
-      t('date'),
-      t('customer'),
-      'Products',
-      t('qty'),
-      t('amount'),
-      'Deposit',
-      t('balance'),
-      'Pick-up',
-      t('tended'),
-      t('communicated'),
-      t('status'),
-      ''
-    ],
-    rows
-  ) +
+          '\')"><svg class="ic"><use href="#i-calendar"/></svg> Reschedule</button> '
+        : '') +
+      '<button class="btn red sm" title="Delete" onclick="bookDel(\'' +
+      b.id +
+      '\')"><svg class="ic"><use href="#i-x"/></svg></button></div></div>'
+    );
+  });
+  document.getElementById('book_tbl').innerHTML =
+    (cards.length
+      ? '<div class="bkList">' + cards.join('') + '</div>'
+      : '<p class="muted">' + t('nothing') + '</p>') +
     '<div class="mt rowflex" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span>' +
     list.length +
-    ' bookings</span><span class="rowflex" style="gap:6px"><button class="btn gray sm" onclick="changeBKPage(-1)" ' + (BK_PAGE <= 1 ? 'disabled' : '') + '>‹ Prev</button><span style="font-size:12px">Page ' + BK_PAGE + ' / ' + pages + '</span><button class="btn gray sm" onclick="changeBKPage(1)" ' + (BK_PAGE >= pages ? 'disabled' : '') + '>Next ›</button></span></div>';
+    ' bookings</span><span class="rowflex" style="gap:6px"><button class="btn gray sm" onclick="changeBKPage(-1)" ' +
+    (BK_PAGE <= 1 ? 'disabled' : '') +
+    '>‹ Prev</button><span style="font-size:12px">Page ' +
+    BK_PAGE +
+    ' / ' +
+    pages +
+    '</span><button class="btn gray sm" onclick="changeBKPage(1)" ' +
+    (BK_PAGE >= pages ? 'disabled' : '') +
+    '>Next ›</button></span></div>';
+}
+function bookDel(id) {
+  uiConfirm('Delete this booking?', "bookDelDo('" + id + "')");
+}
+function bookDelDo(id) {
+  var b = DB.bookings.find(function (x) {
+    return x.id === id;
+  });
+  DB.bookings = DB.bookings.filter(function (x) {
+    return x.id !== id;
+  });
+  if (b) logAudit('Booking deleted: ' + b.cname + ' (' + (b.date || '') + ')');
+  saveDB();
+  rBookList();
 }
 function bookSet(id, st) {
   var b = DB.bookings.find(function (x) {
