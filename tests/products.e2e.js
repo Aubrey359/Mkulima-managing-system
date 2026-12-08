@@ -10,13 +10,19 @@ const LIBS = {
   'chart.umd.min.js': path.resolve(__dirname, '../node_modules/chart.js/dist/chart.umd.js')
 };
 (async () => {
-  const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  const b = await chromium.launch(
+    process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}
+  );
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.route(/^https?:/, (r) => {
     const u = r.request().url();
     for (const k in LIBS)
       if (u.endsWith(k))
-        return r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(LIBS[k]) });
+        return r.fulfill({
+          status: 200,
+          contentType: 'application/javascript',
+          body: fs.readFileSync(LIBS[k])
+        });
     return r.abort();
   });
   await ctx.addInitScript(() => {
@@ -49,13 +55,51 @@ const LIBS = {
     DB.inv = [
       { id: 'i1', name: 'Black tray deposit', cat: 'Trays', qty: 10, unit: 'pcs', price: 100 },
       { id: 'i2', name: 'Black trays deposit', cat: 'Seedlings', qty: 5, unit: 'pcs', price: 100 },
-      { id: 'i3', name: 'CABBAGE', variety: 'GLORIA STAR', cat: 'Seedlings', qty: 1000, unit: 'pcs', price: 2.5 }
+      {
+        id: 'i3',
+        name: 'CABBAGE',
+        variety: 'GLORIA STAR',
+        cat: 'Seedlings',
+        qty: 1000,
+        unit: 'pcs',
+        price: 2.5
+      }
     ];
-    DB.emp = [{ id: 'e1', name: 'Otieno', rank: 'Sales', status: 'Active' }, { id: 'e2', name: 'Wanjiru', rank: 'Sales', status: 'Active' }];
+    DB.emp = [
+      { id: 'e1', name: 'Otieno', rank: 'Sales', status: 'Active' },
+      { id: 'e2', name: 'Wanjiru', rank: 'Sales', status: 'Active' }
+    ];
     DB.cust = [{ id: 'c1', name: 'Joseph Kimani', phone: '0713000000' }];
     DB.orders = [
-      { id: 'o1', no: 'RCP-0001', date: d, custId: 'c1', empId: 'e1', pay: 'Cash', items: [{ name: 'Cabbage — Gloria star', qty: 100, price: 2.5 }, { name: 'Black trays deposit', qty: 1, price: 100 }], sub: 350, total: 350, paid: 350, balance: 0 },
-      { id: 'o2', no: 'RCP-0002', date: d, custId: 'c1', empId: 'e1', pay: 'Cash', items: [{ name: 'Tomatoes — Zara F1', qty: 10, price: 4 }], sub: 40, total: 40, paid: 40, balance: 0 }
+      {
+        id: 'o1',
+        no: 'RCP-0001',
+        date: d,
+        custId: 'c1',
+        empId: 'e1',
+        pay: 'Cash',
+        items: [
+          { name: 'Cabbage — Gloria star', qty: 100, price: 2.5 },
+          { name: 'Black trays deposit', qty: 1, price: 100 }
+        ],
+        sub: 350,
+        total: 350,
+        paid: 350,
+        balance: 0
+      },
+      {
+        id: 'o2',
+        no: 'RCP-0002',
+        date: d,
+        custId: 'c1',
+        empId: 'e1',
+        pay: 'Cash',
+        items: [{ name: 'Tomatoes — Zara F1', qty: 10, price: 4 }],
+        sub: 40,
+        total: 40,
+        paid: 40,
+        balance: 0
+      }
     ];
     DB.income = [
       { id: 'n1', date: d, src: 'Sales — Joseph Kimani', amount: 350, method: 'Cash' },
@@ -78,22 +122,35 @@ const LIBS = {
     };
   });
   console.log('tidy', JSON.stringify(r, null, 1));
-  assert.deepStrictEqual(r.cat, ['Cabbages — Gloria star', 'Tomatoes — Nova F1', 'Tomatoes — Zara F1', 'Trays (Empty) — Seedling Tray — 128-cell']);
+  assert.deepStrictEqual(r.cat, [
+    'Cabbages — Gloria star',
+    'Tomatoes — Nova F1',
+    'Tomatoes — Zara F1',
+    'Trays (Empty) — Seedling Tray — 128-cell'
+  ]);
   assert.strictEqual(r.again, 0, 'second tidy changes nothing');
   assert(r.inv.includes('Black tray deposit=15'), 'tray deposit lines merged with quantities added');
   assert.strictEqual(r.inv.filter((x) => /gloria star/i.test(x)).length, 1, 'one Gloria star stock line');
-  assert(r.inv.includes('Tomatoes — Zara F1=0') && r.inv.includes('Trays (Empty) — Seedling Tray — 128-cell=0'), 'catalogue products added to stock');
+  assert(
+    r.inv.includes('Tomatoes — Zara F1=0') && r.inv.includes('Trays (Empty) — Seedling Tray — 128-cell=0'),
+    'catalogue products added to stock'
+  );
   assert.strictEqual(r.inv.length, 5);
   assert.deepStrictEqual(r.items, ['Cabbages — Gloria star', 'Black tray deposit']);
   assert.strictEqual(r.ph, 'Cabbages — Gloria star');
-  assert.strictEqual(new Set(r.picker.map((x) => x.toLowerCase())).size, r.picker.length, 'no duplicate in sales picker');
+  assert.strictEqual(
+    new Set(r.picker.map((x) => x.toLowerCase())).size,
+    r.picker.length,
+    'no duplicate in sales picker'
+  );
   assert.strictEqual(r.picker.length, 5);
 
   // ---- catalogue: New product with varieties
   await p.evaluate(() => go('cat'));
   await p.click('text=New product');
   await p.fill('#cp_group', 'Onions');
-  const names = await p.$$('.cp_name'), prices = await p.$$('.cp_price');
+  const names = await p.$$('.cp_name'),
+    prices = await p.$$('.cp_price');
   await names[0].fill('Red Coach');
   await prices[0].fill('1');
   await names[1].fill('Giant Leeks');
@@ -119,14 +176,21 @@ const LIBS = {
   await p.evaluate(() => closeModal());
 
   // ---- receipts: edit seller + payment method, then delete
-  await p.evaluate(() => { TAB.sales = 1; go('sales'); });
+  await p.evaluate(() => {
+    TAB.sales = 1;
+    go('sales');
+  });
   await p.waitForTimeout(200);
   await p.evaluate(() => orderEdit('o2'));
   await p.selectOption('#oe_emp', 'e2');
   await p.selectOption('#oe_pay', 'M-Pesa');
   await p.fill('#oe_mref', 'SJK4ABC123');
   await p.click('#modalBox button:has-text("Save")');
-  const ed = await p.evaluate(() => ({ o: DB.orders.find((o) => o.id === 'o2'), inc: DB.income.find((i) => i.id === 'n2'), other: DB.income.find((i) => i.id === 'n1') }));
+  const ed = await p.evaluate(() => ({
+    o: DB.orders.find((o) => o.id === 'o2'),
+    inc: DB.income.find((i) => i.id === 'n2'),
+    other: DB.income.find((i) => i.id === 'n1')
+  }));
   console.log('edited', ed.o.empId, ed.o.pay, ed.o.mpesa, ed.inc.method, ed.inc.orderId);
   assert.strictEqual(ed.o.empId, 'e2');
   assert.strictEqual(ed.o.pay, 'M-Pesa');
@@ -135,7 +199,10 @@ const LIBS = {
   assert.strictEqual(ed.other.method, 'Cash', 'other receipt income untouched');
   await p.evaluate(() => delOrder('o2'));
   await p.click('#modalBox button:has-text("Yes")');
-  const del = await p.evaluate(() => ({ orders: DB.orders.map((o) => o.id), inc: DB.income.map((i) => i.id) }));
+  const del = await p.evaluate(() => ({
+    orders: DB.orders.map((o) => o.id),
+    inc: DB.income.map((i) => i.id)
+  }));
   console.log('after delete', del);
   assert.deepStrictEqual(del.orders, ['o1']);
   assert.deepStrictEqual(del.inc.sort(), ['n1', 'n3']);
@@ -143,7 +210,9 @@ const LIBS = {
   const salesBtns = await p.evaluate(() => {
     session.role = 'sales';
     renderOBTable();
-    const n = document.querySelectorAll('#ob_tbl [onclick^="delOrder"], #ob_tbl [onclick^="orderEdit"]').length;
+    const n = document.querySelectorAll(
+      '#ob_tbl [onclick^="delOrder"], #ob_tbl [onclick^="orderEdit"]'
+    ).length;
     session.role = 'loise';
     return n;
   });

@@ -142,7 +142,7 @@ function rSeedpro() {
     '<div class="card"><div class="toolbar"><label style="margin:0">Month</label><input type="month" id="sp_m" value="' +
     esc(SP_FILTER.m) +
     '" onchange="SP_FILTER.m=this.value;rSeedproList()">' +
-    '<button class="btn gray sm" onclick="SP_FILTER.m=\'\';document.getElementById(\'sp_m\').value=\'\';rSeedproList()">' +
+    "<button class=\"btn gray sm\" onclick=\"SP_FILTER.m='';document.getElementById('sp_m').value='';rSeedproList()\">" +
     t('all') +
     '</button>' +
     '<button class="btn sm" onclick="spPrint()"><svg class="ic"><use href="#i-printer"/></svg> Statement for SeedPro</button>' +
@@ -260,7 +260,9 @@ function spDel(id) {
   if (!r) return;
   uiConfirm(
     'Delete this SeedPro ' +
-      (r.type === 'sale' ? 'sale (' + esc(r.product) + ', ' + fmt(r.total) + ')' : 'payment (' + fmt(r.amount) + ')') +
+      (r.type === 'sale'
+        ? 'sale (' + esc(r.product) + ', ' + fmt(r.total) + ')'
+        : 'payment (' + fmt(r.amount) + ')') +
       '?',
     "spDoDel('" + id + "')"
   );
@@ -272,7 +274,12 @@ function spDoDel(id) {
   DB.seedpro = DB.seedpro.filter(function (x) {
     return x.id !== id;
   });
-  logAudit('Deleted SeedPro ' + (r && r.type === 'remit' ? 'payment ' + fmt(r.amount) : 'sale ' + (r ? r.product + ' ' + fmt(r.total) : id)));
+  logAudit(
+    'Deleted SeedPro ' +
+      (r && r.type === 'remit'
+        ? 'payment ' + fmt(r.amount)
+        : 'sale ' + (r ? r.product + ' ' + fmt(r.total) : id))
+  );
   saveDB();
   rSeedpro();
 }
@@ -310,7 +317,15 @@ function spPrint() {
       tbl(
         [t('date'), t('customer'), 'Product', t('qty'), t('price'), t('total'), 'Paid by'],
         sales.map(function (r) {
-          return [r.date, esc(r.cust || ''), esc(r.product), r.qty, fmt(r.price), fmt(r.total), esc(r.pay || '')];
+          return [
+            r.date,
+            esc(r.cust || ''),
+            esc(r.product),
+            r.qty,
+            fmt(r.price),
+            fmt(r.total),
+            esc(r.pay || '')
+          ];
         })
       ) +
       (remits.length
