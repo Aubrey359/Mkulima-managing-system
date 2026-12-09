@@ -241,9 +241,9 @@ function receiptHTML(o) {
     .join('');
   return (
     '<div class="rcWrap">' +
-    '<div style="background:#14532d;color:#fff;padding:14px 18px"><table style="width:100%"><tr><td style="color:#fff"><table style="width:auto"><tr><td style="padding:0 10px 0 0"><span style="background:#fff;border-radius:50%;padding:5px;display:inline-flex;box-shadow:0 1px 4px rgba(0,0,0,.35)"><img src="' +
-    LOGO_SRC +
-    '" style="width:44px;height:44px;display:block"></span></td><td style="color:#fff"><div style="font-size:21px;font-weight:800;letter-spacing:.4px">' +
+    '<div style="background:#14532d;color:#fff;padding:14px 18px"><table style="width:100%"><tr><td style="color:#fff"><table style="width:auto"><tr><td style="padding:0 10px 0 0">' +
+    logoImg(54) +
+    '</td><td style="color:#fff"><div style="font-size:21px;font-weight:800;letter-spacing:.4px">' +
     esc(COMPANY.name) +
     '</div><div style="font-size:12px;font-style:italic;color:#bbf7d0">"' +
     esc(COMPANY.motto || '') +
@@ -332,7 +332,11 @@ function receiptHTML(o) {
       ? '<tr><td>' + t('vat') + '</td><td style="text-align:right">' + M(o.vat) + '</td></tr>'
       : '') +
     (num(o.delivFee || (o.deliver && o.deliver.fee))
-      ? '<tr><td>' + (LANG === 'sw' ? 'Usafirishaji' : 'Delivery fee') + '</td><td style="text-align:right">' + M(o.delivFee || (o.deliver && o.deliver.fee)) + '</td></tr>'
+      ? '<tr><td>' +
+        (LANG === 'sw' ? 'Usafirishaji' : 'Delivery fee') +
+        '</td><td style="text-align:right">' +
+        M(o.delivFee || (o.deliver && o.deliver.fee)) +
+        '</td></tr>'
       : '') +
     '<tr style="background:#14532d;color:#fff"><td style="padding:8px;font-size:15px;font-weight:800;color:#fff">' +
     t('total').toUpperCase() +
@@ -423,7 +427,13 @@ function docPrint(d) {
     body += '<h3 class="right" style="margin-top:8px">' + t('subtotal') + ': ' + fmt(sub) + '</h3>';
     if (disc) body += '<h3 class="right">' + t('discount') + ': -' + fmt(disc) + '</h3>';
     if (vatAmt) body += '<h3 class="right">' + t('vat') + ': ' + fmt(vatAmt) + '</h3>';
-    if (delivFee) body += '<h3 class="right">' + (LANG === 'sw' ? 'Usafirishaji' : 'Delivery fee') + ': ' + fmt(delivFee) + '</h3>';
+    if (delivFee)
+      body +=
+        '<h3 class="right">' +
+        (LANG === 'sw' ? 'Usafirishaji' : 'Delivery fee') +
+        ': ' +
+        fmt(delivFee) +
+        '</h3>';
     body += '<h3 class="right"><b>' + t('total') + ': ' + fmt(grand) + '</b></h3>';
     if (d.type === 'Receipt' || d.type === 'Invoice') {
       body +=
@@ -483,7 +493,8 @@ function docPrint(d) {
   var _wm = '';
   if (/quotation/i.test(d.type || '')) _wm = LANG === 'sw' ? 'Nukuu' : 'QUOTATION';
   else if (/delivery/i.test(d.type || '')) _wm = LANG === 'sw' ? 'USAFIRISHAJI' : 'DELIVERY';
-  else if (/invoice/i.test(d.type || '')) _wm = _dbal <= 0 ? (LANG === 'sw' ? 'IMELIPWA' : 'PAID') : (LANG === 'sw' ? 'DENI' : 'CREDIT');
+  else if (/invoice/i.test(d.type || ''))
+    _wm = _dbal <= 0 ? (LANG === 'sw' ? 'IMELIPWA' : 'PAID') : LANG === 'sw' ? 'DENI' : 'CREDIT';
   if (_wm) body = '<div class="wm" style="color:rgba(20,83,45,0.10)">' + _wm + '</div>' + body;
   printHTML(body);
 }

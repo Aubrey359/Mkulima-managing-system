@@ -242,6 +242,84 @@ const LIBS = {
   assert.strictEqual(sv.btns, 0, 'view only');
   console.log('sowing sees propagation  OK');
 
+  // ---- Sowing analytics: seeds per day and per week, who planted, crops
+  await p.evaluate(() => {
+    session = { role: 'sowing', u: 'Sowing' };
+    DB.sowing = [
+      { id: 's1', date: '2026-12-01', variety: 'Tomato Terminator', qty: 1000, unit: 'seeds', by: 'Benta' },
+      {
+        id: 's2',
+        date: '2026-12-01',
+        variety: 'Cabbage Managu',
+        qty: 10,
+        unit: 'trays',
+        cells: 336,
+        by: 'Mary'
+      },
+      { id: 's3', date: '2026-12-02', variety: 'Tomato Terminator', qty: 300, unit: 'seeds', by: 'Benta' },
+      { id: 's4', date: '2026-12-09', variety: 'Queen', qty: 5, unit: 'trays', by: 'Shiku' },
+      { id: 's5', date: '2026-11-30', variety: 'Other month', qty: 999, unit: 'seeds' }
+    ];
+    saveDB();
+    go('sow');
+    document.getElementById('sa_m').value = '2026-12';
+    SOWA_MODE = 'day';
+    rSowStats();
+  });
+  const sa = await p.evaluate(() => {
+    const cell = (d) =>
+      [...document.querySelectorAll('.saCal button.saDay')].find((b) =>
+        b.getAttribute('onclick').includes("'" + d + "'")
+      );
+    return {
+      stats: [...document.querySelectorAll('.saStats .stat b')].map((b) => b.innerText),
+      d1: cell('2026-12-01').title,
+      d2: cell('2026-12-02').title,
+      wk: document.querySelector('.saWk').title,
+      who: document.querySelector('#sa_body .grid.c2').innerText,
+      note: (document.querySelector('.saNote') || {}).innerText || '',
+      sw: document.documentElement.scrollWidth
+    };
+  });
+  assert.strictEqual(sa.stats[0], '4,660', 'month total: 1000 + 10×336 + 300');
+  assert.ok(/4,360 seeds/.test(sa.d1) && /300 seeds/.test(sa.d2), sa.d1 + ' / ' + sa.d2);
+  assert.ok(
+    /2026-11-30: 4,660 seeds/.test(sa.wk),
+    'week Mon 30 Nov – Sun 6 Dec, only December days: ' + sa.wk
+  );
+  assert.ok(/Mary[\s\S]*3,360/.test(sa.who) && /Benta[\s\S]*1,300/.test(sa.who), sa.who);
+  assert.ok(/Queen: 5 trays with no tray size/.test(sa.note), 'trays without a size are listed, not guessed');
+  await p.evaluate(() => {
+    SOWA_MODE = 'week';
+    rSowStats();
+  });
+  const bars = await p.evaluate(() =>
+    [...document.querySelectorAll('#sa_body > .mt .saBar')].map((b) => b.title)
+  );
+  assert.ok(bars.length >= 5 && /30\/11 – 6\/12: 4,660 seeds/.test(bars[0]), bars.join(' | '));
+  await p.evaluate(() => sowDayDetail('2026-12-01'));
+  assert.ok(/4,360/.test(await p.innerText('#modalBox')), 'tapping a day lists what was planted');
+  await p.evaluate(() => closeModal());
+  // the sowing form asks for the tray size when trays are chosen
+  await p.evaluate(() => {
+    const tr = document.querySelector('#s_items tr');
+    tr.querySelector('.si_custom').value = 'Onion Red Coach';
+    tr.querySelector('.si_qty').value = '4';
+    tr.querySelector('.si_unit').value = 'trays';
+    sUnitToggle(tr.querySelector('.si_unit'));
+    document.getElementById('s_by').value = 'Njeri';
+  });
+  await p.evaluate(() => saveSow());
+  assert.strictEqual(await p.evaluate(() => DB.sowing.length), 5, 'no tray size → not saved');
+  await p.evaluate(() => {
+    document.querySelector('#s_items .si_cells').value = '442';
+    saveSow();
+  });
+  const sv2 = await p.evaluate(() => DB.sowing[DB.sowing.length - 1]);
+  assert.strictEqual(sv2.cells, 442);
+  assert.strictEqual(sv2.by, 'Njeri');
+  console.log('sowing analytics  OK');
+
   assert.deepStrictEqual(errs, [], 'no page errors');
   await b.close();
   server.close();

@@ -13,7 +13,10 @@ function rSow() {
     ' planted</label><input type="date" id="s_date" value="' +
     today() +
     '"></div>' +
-    '<div style="grid-column:1/-1"><label>Products to sow</label><div class="tw"><table><tr><th style="width:34%">Product / variety</th><th>Qty</th><th>Unit</th><th>Expected ready</th><th></th></tr><tbody id="s_items"></tbody></table></div><div class="mt"><button class="btn gray sm" type="button" onclick="sAddItemRow()">+ Product</button></div></div></div>' +
+    '<div><label><svg class="ic"><use href="#i-users"/></svg> Sown by</label><input id="s_by" list="s_by_dl" placeholder="Name of who planted">' +
+    afDatalist('sower', 's_by_dl') +
+    '</div>' +
+    '<div style="grid-column:1/-1"><label>Products to sow</label><div class="tw"><table><tr><th style="width:34%">Product / variety</th><th>Qty</th><th>Unit</th><th>Tray size</th><th>Expected ready</th><th></th></tr><tbody id="s_items"></tbody></table></div><div class="mt"><button class="btn gray sm" type="button" onclick="sAddItemRow()">+ Product</button></div></div></div>' +
     '<div class="frow"><div><label><svg class="ic"><use href="#i-building"/></svg> Seed Company</label><input id="s_company" list="s_company_dl" placeholder="e.g. Simlaw, Kenya Seed…">' +
     afDatalist('seedcompany', 's_company_dl') +
     '</div>' +
@@ -23,6 +26,7 @@ function rSow() {
     '</label><input id="s_notes"><div class="mt"><button class="btn" onclick="saveSow()"><svg class="ic"><use href="#i-save"/></svg> ' +
     t('save') +
     '</button></div></div>' +
+    sowStatsCard() +
     '<div class="card"><h3><svg class="ic"><use href="#i-calendar"/></svg> ' +
     t('calendar') +
     ' — Seedling Readiness</h3><div class="toolbar"><button class="btn gray sm" onclick="shiftMonth(\'cal_m\',-1,renderCal)">‹ Prev</button><input type="month" id="cal_m" value="' +
@@ -41,6 +45,7 @@ function rSow() {
   sAddItemRow();
   rSowList();
   renderCal();
+  rSowStats();
 }
 function sAddItemRow() {
   var tb = document.getElementById('s_items');
@@ -67,12 +72,22 @@ function sAddItemRow() {
     'value="0" style="width:70px"></td>' +
     '<td><select class="si_unit" ' +
     (first ? 'id="s_unit" ' : '') +
-    '><option>trays</option><option>seeds</option><option>grams</option></select></td>' +
+    ' onchange="sUnitToggle(this)"><option>seeds</option><option>trays</option><option>grams</option></select></td>' +
+    '<td><select class="si_cells" style="visibility:hidden">' +
+    SOW_CELLS.map(function (c) {
+      return '<option value="' + c + '">' + (c ? c + '-cell' : 'cells?') + '</option>';
+    }).join('') +
+    '</select></td>' +
     '<td><input type="date" class="si_ready" ' +
     (first ? 'id="s_ready" ' : '') +
     '></td>' +
     '<td><button type="button" class="btn red sm" onclick="this.parentNode.parentNode.remove()">x</button></td>';
   tb.appendChild(tr);
+}
+var SOW_CELLS = ['', 128, 200, 336, 442];
+function sUnitToggle(sel) {
+  var c = sel.closest('tr').querySelector('.si_cells');
+  if (c) c.style.visibility = sel.value === 'trays' ? 'visible' : 'hidden';
 }
 function sFind(btn) {
   var tr = btn.closest('tr');
@@ -97,8 +112,21 @@ function saveSow() {
   var date = document.getElementById('s_date').value;
   var company = document.getElementById('s_company').value.trim(),
     expiry = document.getElementById('s_expiry').value,
-    notes = document.getElementById('s_notes').value;
+    notes = document.getElementById('s_notes').value,
+    by = (document.getElementById('s_by').value || '').trim();
   afTrack('seedcompany', company);
+  if (by) afTrack('sower', by);
+  var noCells = [].some.call(document.querySelectorAll('#s_items tr'), function (tr) {
+    return (
+      tr.querySelector('.si_unit').value === 'trays' &&
+      num(tr.querySelector('.si_qty').value) > 0 &&
+      !tr.querySelector('.si_cells').value
+    );
+  });
+  if (noCells) {
+    alert('Tray size? Pick how many cells the trays have (e.g. 336-cell), so the seeds can be counted.');
+    return;
+  }
   var rows = document.querySelectorAll('#s_items tr');
   var saved = 0,
     seen = {};
@@ -119,7 +147,10 @@ function saveSow() {
     var qty = num(tr.querySelector('.si_qty').value);
     var unit = tr.querySelector('.si_unit').value;
     var ready = tr.querySelector('.si_ready').value;
+    var cells = unit === 'trays' ? num(tr.querySelector('.si_cells').value) : 0;
     DB.sowing.push({
+      by: by,
+      cells: cells || '',
       id: uid(),
       date: date,
       variety: variety,
@@ -143,6 +174,7 @@ function saveSow() {
   saveDB();
   rSowList();
   renderCal();
+  rSowStats();
 }
 function shiftMonth(inputId, delta, cb) {
   var el = document.getElementById(inputId);
@@ -379,8 +411,11 @@ function rSowList() {
     .map(function (s) {
       return [
         s.date,
-        esc(s.variety),
-        s.qty + ' ' + s.unit,
+        esc(s.variety) + (s.by ? '<br><small>by ' + esc(s.by) + '</small>' : ''),
+        num(s.qty).toLocaleString() +
+          ' ' +
+          s.unit +
+          (s.unit === 'trays' && num(s.cells) ? ' × ' + s.cells + '-cell' : ''),
         s.ready || '—',
         esc(s.seedCompany || '—'),
         expiryBadge(s.expiry),
@@ -393,7 +428,7 @@ function rSowList() {
             : '') +
           '<button class="btn red sm" onclick="DB.sowing=DB.sowing.filter(function(x){return x.id!==\'' +
           s.id +
-          '\'});saveDB();rSowList();renderCal()">x</button>'
+          '\'});saveDB();rSowList();renderCal();rSowStats()">x</button>'
       ];
     });
   document.getElementById('sow_tbl').innerHTML = tbl(
@@ -424,6 +459,22 @@ function editSow(id) {
       '>seeds</option><option' +
       (s.unit === 'grams' ? ' selected' : '') +
       '>grams</option></select></div>' +
+      '<div><label>Tray size (if trays)</label><select id="es_cells">' +
+      SOW_CELLS.map(function (c) {
+        return (
+          '<option value="' +
+          c +
+          '"' +
+          (String(c) === String(s.cells || '') ? ' selected' : '') +
+          '>' +
+          (c ? c + '-cell' : '—') +
+          '</option>'
+        );
+      }).join('') +
+      '</select></div>' +
+      '<div><label>Sown by</label><input id="es_by" value="' +
+      esc(s.by || '') +
+      '"></div>' +
       '<div><label>Expected ready</label><input type="date" id="es_ready" value="' +
       (s.ready || '') +
       '"></div>' +
@@ -456,6 +507,8 @@ function saveEditSow(id) {
   s.variety = document.getElementById('es_variety').value;
   s.qty = num(document.getElementById('es_qty').value);
   s.unit = document.getElementById('es_unit').value;
+  s.cells = s.unit === 'trays' ? num(document.getElementById('es_cells').value) || '' : '';
+  s.by = document.getElementById('es_by').value.trim();
   s.ready = document.getElementById('es_ready').value;
   s.seedCompany = document.getElementById('es_company').value;
   s.expiry = document.getElementById('es_expiry').value;
@@ -465,6 +518,7 @@ function saveEditSow(id) {
   closeModal();
   rSowList();
   renderCal();
+  rSowStats();
 }
 function sowReady(id) {
   var s = DB.sowing.find(function (x) {

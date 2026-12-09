@@ -585,11 +585,32 @@ function openModal(html) {
 function closeModal() {
   document.getElementById('modalWrap').style.display = 'none';
 }
+// The logo in a white circle at a fixed size. Fixed width and no max-width so no browser
+// (iPhone Safari included) can shrink it to nothing inside a narrow print header.
+function logoImg(px, extra) {
+  return (
+    '<img src="' +
+    LOGO_SRC +
+    '" alt="" width="' +
+    px +
+    '" height="' +
+    px +
+    '" style="width:' +
+    px +
+    'px;height:' +
+    px +
+    'px;min-width:' +
+    px +
+    'px;max-width:none;box-sizing:border-box;padding:5px;background:#fff;border-radius:50%;display:inline-block;box-shadow:0 1px 4px rgba(0,0,0,.35);' +
+    (extra || '') +
+    '">'
+  );
+}
 function coHeader() {
   return (
-    '<div style="background:#14532d;color:#fff;text-align:center;padding:12px 14px;border-radius:8px;margin-bottom:12px"><span style="background:#fff;border-radius:50%;padding:5px;display:inline-flex;vertical-align:middle;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.35)"><img src="' +
-    LOGO_SRC +
-    '" style="width:40px;height:40px;display:block"></span><h1 style="font-size:18px;color:#fff;display:inline-block;vertical-align:middle;letter-spacing:.3px">' +
+    '<div style="background:#14532d;color:#fff;text-align:center;padding:12px 14px;border-radius:8px;margin-bottom:12px">' +
+    logoImg(50, 'vertical-align:middle;margin-right:8px') +
+    '<h1 style="font-size:18px;color:#fff;display:inline-block;vertical-align:middle;letter-spacing:.3px">' +
     esc(COMPANY.name) +
     '</h1><div style="font-size:11px;color:#bbf7d0;font-style:italic;margin:2px 0 4px">"' +
     esc(COMPANY.motto || '') +
@@ -642,7 +663,31 @@ function printHTML(html, cls) {
     ': ' +
     (session ? session.u : '') +
     '</p>';
-  window.print();
+  // Wait (briefly) until the logo pictures are ready, otherwise they can print blank
+  whenImagesReady(p, function () {
+    window.print();
+  });
+}
+function whenImagesReady(el, cb) {
+  var done = false;
+  function finish() {
+    if (!done) {
+      done = true;
+      cb();
+    }
+  }
+  var imgs = [].slice.call(el.querySelectorAll('img'));
+  if (!imgs.length) return finish();
+  var waits = imgs.map(function (i) {
+    if (i.complete && i.naturalWidth && !i.decode) return Promise.resolve();
+    if (i.decode) return i.decode().catch(function () {});
+    return new Promise(function (ok) {
+      i.addEventListener('load', ok);
+      i.addEventListener('error', ok);
+    });
+  });
+  Promise.all(waits).then(finish);
+  setTimeout(finish, 2000);
 }
 /* Export a list as a PDF file (company header, table, page numbers) — jsPDF + AutoTable,
  served with the app from assets/vendor so it also works offline. */
