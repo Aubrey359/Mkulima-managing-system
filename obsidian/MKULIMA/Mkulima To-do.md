@@ -12,21 +12,24 @@ Back to [[Mkulima]].
 ## Data
 - [ ] **Merge duplicate customers.** About 80 customers have two records (one restored, one re-entered after 4 December), with their orders split between them.
 - [ ] **Records from before 30 November** are still missing. They could come from an older backup or a device's saved copy.
-- [ ] Decide whether these are the same product: Spinach "Fordhook" / "Fordhook Giant", "rosemary" / "Herbs and spices — Rosemary".
+- [x] Same product decided (2026-12-09): Spinach → Fordhook Giant, Onions → Giant leeks; rosemary joins Herbs and spices — Rosemary. Mint tropical and Gloria star / Gloria F1 stay separate.
 - [ ] Download a **full JSON backup** regularly.
-- [ ] **Two sowing entries are marked as trays** but hold seed counts (both early December). Until the unit is changed to seeds (Edit in the Sowing Book) they are left out of the seed totals.
+- [x] The two sowing entries marked as trays were changed to seeds (2026-12-09).
+- [ ] Confirm the **Chives sowing of 3 December**: it holds 114 (earlier 3,010). If 114 was trays, put it back.
 - [ ] Older sowing entries have no **Sown by** name, so they show as "Not recorded" in Who planted. Names appear from new entries on.
 
 ## Bugs
 - [ ] **Booking deposits are always recorded as Cash**, even when paid by M-Pesa (`assets/js/17-bookings.js`).
 - [ ] **Part-paid sales are labelled "Credit"** for money actually received in Cash or M-Pesa (`assets/js/15-sales.js`).
 - [ ] **Picking up a booking doesn't record the balance** the customer still owes.
-- [ ] `tests/offline.e2e.js` fails.
+- [x] `tests/offline.e2e.js` failed because it looked for an old cache name. Fixed 2026-12-09.
 - [x] The restore check in `tests/forms.e2e.js` failed now and then because it read the page before the reload finished. Restore itself works. Fixed 2026-12-08.
 - [x] Deleting a receipt left its payments in income. Fixed 2026-12-08.
 
 ## Check now that it's live
 - [x] Loise opened the app and the product clean-up ran (audit trail: "Tidied products").
+- [ ] **Loise sets the Sowing Team password** (Settings → Password → Sowing Team). Until then the Sowing Team can't sign in.
+- [ ] Loise opens the app so the stock clean-up runs; check the audit entry "Tidied stock" and the merged quantities.
 - [ ] Every device shows the new version (close all tabs of the site and reopen if not).
 - [ ] **Print something from a phone** (e.g. the blank sowing sheet) and confirm the logo shows. If not, note which phone or browser.
 - [ ] Add descriptions and days-to-ready to the catalogue varieties.

@@ -9,6 +9,21 @@ updated: 2026-12-09
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 
+## 2026-12-09: Sales, SeedPro, Sowing, stock clean-up, auto log out (live)
+- **Dashboard is Loise's only.** Sales and the Sowing Team open their own first page instead.
+- **SeedPro:** a sale can hold several items (**+ Add item**). Products bought at least twice show as quick buttons and fill in their last price.
+- **Offline filling:** forms being filled (orders, bookings, SeedPro, sowing, propagation) are kept as drafts, so a dropped WiFi or a reload loses nothing. Records saved offline upload when the internet is back.
+- **Served by** on orders can be typed (for someone helping who isn't an employee). The order book shows who served and **at what time**; receipts, reports and exports use the same name.
+- **Sowing Team** now has the **full Propagation page** (clients, jobs, payments) and signs in with a **password Loise sets** in Settings → Password → Sowing Team. It sees only propagation customers and propagation payments. The old open sign-in was switched off in the database.
+- **Stock clean-up** (runs once on Loise's device, audit entry "Tidied stock"):
+  - Duplicate stock lines merged with **quantities added together** (e.g. ONIONS — REDCOACH and Onions — red coach).
+  - Agreed as the same: Spinach Fordhook / Giant / Fordhook Giant → **Spinach — Fordhook Giant**; Onions leeks / giant leeks → **Onions — Giant leeks**. Mint tropical and Gloria star / Gloria F1 stay separate.
+  - Every stock line now has a catalogue product with a crop and variety (e.g. Mint — Chocolate, Tray deposits — Black tray, Gravelia, Lemon Grass).
+  - Past sales, bookings, price history and sowing records are renamed, not removed; deleting an old receipt still returns stock to the merged line.
+- **Auto log out:** Loise chooses the time (5 minutes to 4 hours) in Settings; the running setting (20 minutes) is marked "(current)".
+- **Sowing data:** the two entries marked as trays (Chives 3 Dec, Nova 4 Dec) were changed to seeds. Chives holds 114, not the 3,010 it showed earlier (edited on 8 Dec); to confirm.
+- Merged into `main` (commit `93b9c55`); database migration `sowing_propagation_password` applied.
+
 ## 2026-12-09: Sowing analytics, logo fix (live)
 - **Seeds planted** card in the Sowing Book:
   - **By day:** a month calendar with the seeds planted each day (darker green = more) and a week total on each row. Tap a day to see what was planted and by whom.

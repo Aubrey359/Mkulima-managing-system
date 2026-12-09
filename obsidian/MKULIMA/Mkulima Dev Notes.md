@@ -19,7 +19,8 @@ Back to [[Mkulima]]. Hosting and sync are in [[Mkulima Architecture & Deployment
 - `tests/products.e2e.js` covers the catalogue, receipts, welcome card and SeedPro.
 - `tests/sales-fixes.e2e.js` covers the propagation totals, receipts without stamp or signature, the Via column and the Already delivered handover.
 - `tests/leave-print.e2e.js` covers leave, time in, the logo on printouts, catalogue detail, bookings cards, the blank sowing sheet, the Sowing Team's Propagation page and the sowing analytics. It serves the app over a local http server, because a `file://` page can't turn the logo into an embedded picture.
-- `tests/offline.e2e.js` already fails before December's changes (see [[Mkulima To-do]]).
+- `tests/offline.e2e.js` reads the cache name from `sw.js`; bump `CACHE` in `sw.js` with every release (now `mk-app-v17`).
+- `tests/products.e2e.js` also checks stock clean-up 2 on data shaped like the live stock.
 
 ## How things work
 - **One name per product:** `prodKey()` treats spellings that differ only in capitals or plurals as the same product. Duplicate catalogue entries are removed after every sync. Seeded catalogue entries and catalogue stock lines get ids made from the product name, so two devices never create two copies.
@@ -32,7 +33,13 @@ Back to [[Mkulima]]. Hosting and sync are in [[Mkulima Architecture & Deployment
 - **Leave:** `attSave` writes one Leave record per day from the start date up to the day before `back`; the records share a `leave` group id, so editing one day redoes the rest of that leave.
 - **Logo in printouts:** `LOGO_SRC` holds the logo as a data URL (made once with a canvas and kept in localStorage as `mk_logo_data`). `logoImg()` draws it at a fixed size. `printHTML` waits for every picture with `whenImagesReady()` (`img.decode()`, 2-second limit) before `window.print()`. The service worker caches `logo-160.png` through a preload link in `index.html`.
 - **Seeds counted:** `sowSeeds()` uses the quantity for seeds and quantity × `cells` for trays with a tray size; anything else returns null and is listed, not counted. Weeks run Monday to Sunday.
-- **Sowing Team Propagation:** `go('prop')` shows `rPropSow()` for the sowing role and `rProp()` for everyone else.
+- **Pages per role:** `go()` sends a role to its first page when the page isn't in `ROLES[role].nav` (Sales and the Sowing Team never see the dashboard).
+- **Sowing Team Propagation:** full `rProp()`. The database lets sowing read/write `prop`, customers where `is_prop_client()` and income whose `src` starts with "Propagation ", and get the `PRP` counter. Only Loise can set the sowing password (`set_role_password`).
+- **Served by:** orders keep `empId` for an employee and `servedBy` for a typed name, plus `at` (time saved). Use `servedName(o)` and `orderTime(o)`, never `empName(o.empId)`.
+- **Drafts:** any card with `data-draft="1"` is saved as the user types (`formSnap`) and restored after a reload, item rows included.
+- **SeedPro items:** one record per item, sharing a `saleId`. `spProducts()` ranks products by how often they were sold, with their last price.
+- **Stock clean-up 2:** `stockTidy()` in `32-products.js` (once, `DB.meta.prodTidyV2`). `prodMatch()` also ignores spaces. `PROD_ALIAS` holds the names Loise agreed on; `catTidy()` applies them on every device. Merged stock lines re-point order and booking `itemId`s to the line kept. After that, Loise's device merges new duplicates after each sync.
+- **Auto log out:** `DB.meta.idleMin` (default 20), synced to every device.
 - **Receipt look:** `receiptHTML` has no stamp watermark or signature line. Documents printed through `docPrint` skip the stamp and signature block when the type is Receipt.
 
 ## Backups and restoring
