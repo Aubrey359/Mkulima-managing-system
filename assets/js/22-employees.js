@@ -76,9 +76,8 @@ function empForm(id) {
       '"></div>' +
       '<div><label>Department</label><select id="ef_rank">' +
       DEPARTMENTS.map(function (r) {
-          return '<option' + (r === (e.rank || e.dept) ? ' selected' : '') + '>' + r + '</option>';
-        })
-        .join('') +
+        return '<option' + (r === (e.rank || e.dept) ? ' selected' : '') + '>' + r + '</option>';
+      }).join('') +
       '</select></div>' +
       '<div><label>Joined</label><input type="date" id="ef_joined" value="' +
       (e.joined || today()) +

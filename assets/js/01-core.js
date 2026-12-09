@@ -14,8 +14,7 @@ var CAT_SEED = [
   ['Cabbages', 'Faida', 2],
   ['Cabbages', 'Powerslam', 2],
   ['Cabbages', 'Red Cabbage', 4],
-  ['Spinach', 'Fordhook', 2],
-  ['Spinach', 'Giant', 2],
+  ['Spinach', 'Fordhook Giant', 2],
   ['Sukuma Wiki (Kales)', 'Ahadi F1', 2],
   ['Sukuma Wiki (Kales)', 'Spinner', 2],
   ['Sukuma Wiki (Kales)', 'Tausi', 2],
@@ -223,11 +222,11 @@ var ROLES = {
   sales: {
     label: 'Sales — Managers',
     desc: 'Sales, customers, attendance, stock & reports (no employee management)',
-    nav: ['dash', 'sales', 'book', 'inv', 'cat', 'sow', 'prop', 'man', 'crm', 'att', 'seedpro', 'rep']
+    nav: ['sales', 'book', 'inv', 'cat', 'sow', 'prop', 'man', 'crm', 'att', 'seedpro', 'rep']
   },
   sowing: {
     label: 'Sowing Team',
-    desc: 'Sowing records, blank sowing sheet & propagation jobs (view only) — no password',
+    desc: 'Sowing Book and Propagation (clients, jobs and payments)',
     nav: ['sow', 'prop']
   }
 };
@@ -567,6 +566,64 @@ function empName(id) {
   });
   return e ? e.name : '—';
 }
+// Who served an order: a name typed on the sale (someone helping out) or the employee picked
+function servedName(o) {
+  return (o && o.servedBy) || empName(o && o.empId);
+}
+// The time an order was recorded (Nairobi time), or '' for older orders that didn't keep it
+function orderTime(o) {
+  if (!o || !o.at) return '';
+  return new Date(o.at).toLocaleTimeString('en-KE', {
+    timeZone: 'Africa/Nairobi',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+}
+// Served-by box: type any name, or pick Loise / an active employee from the suggestions
+function servedInput(id, o) {
+  var names = ['Loise'].concat(
+    DB.emp
+      .filter(function (e) {
+        return e.status === 'Active';
+      })
+      .map(function (e) {
+        return e.name;
+      })
+  );
+  var cur = o ? o.servedBy || (o.empId ? empName(o.empId) : '') : '';
+  return (
+    '<input id="' +
+    id +
+    '" list="' +
+    id +
+    '_dl" autocomplete="off" placeholder="Type or pick a name" value="' +
+    esc(cur === '—' ? '' : cur) +
+    '"><datalist id="' +
+    id +
+    '_dl">' +
+    names
+      .map(function (n) {
+        return '<option value="' + esc(n) + '">';
+      })
+      .join('') +
+    '</datalist>'
+  );
+}
+// Turn a typed served-by name into {empId, servedBy}: a known employee keeps their id
+function servedFrom(name) {
+  name = String(name || '').trim();
+  if (!name) return { empId: '', servedBy: '' };
+  if (name.toLowerCase() === 'loise') return { empId: 'loise', servedBy: '' };
+  var e = DB.emp.find(function (x) {
+    return (
+      String(x.name || '')
+        .trim()
+        .toLowerCase() === name.toLowerCase()
+    );
+  });
+  return e ? { empId: e.id, servedBy: '' } : { empId: '', servedBy: name };
+}
 function empFirstName(id) {
   var n = empName(id);
   if (!n || n === '—') return n;
@@ -855,7 +912,10 @@ function lastPrice(custId, itemName) {
 /* ---------- Inventory items: a crop can hold many varieties (e.g. Cabbage — Gloria F1) ---------- */
 function invLabel(i) {
   if (!i) return '';
-  return i.variety ? i.name + ' — ' + i.variety : i.name;
+  // A variety that only repeats the product name ("Pakchoi — Pakchoi") is just the product
+  if (!i.variety || String(i.variety).trim().toLowerCase() === String(i.name).trim().toLowerCase())
+    return i.name;
+  return i.name + ' — ' + i.variety;
 }
 function invByName(n) {
   n = String(n || '')
@@ -881,7 +941,7 @@ function ppOptions(q) {
   // One entry per product: a catalogue product shows its stock line's quantity instead of a second entry
   DB.cat.forEach(function (c) {
     var l = catLabel(c),
-      k = prodKey(l);
+      k = prodMatch(l);
     if (shown[k]) return;
     shown[k] = 1;
     if (q && l.toLowerCase().indexOf(q) < 0) return;
@@ -895,7 +955,7 @@ function ppOptions(q) {
   });
   DB.inv.forEach(function (i) {
     var l = invLabel(i),
-      k = prodKey(l);
+      k = prodMatch(l);
     if (shown[k]) return;
     shown[k] = 1;
     if (q && l.toLowerCase().indexOf(q) < 0) return;

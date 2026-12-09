@@ -108,6 +108,7 @@ const LIBS = {
     ];
     DB.pricehist = [{ id: 'p1', date: d, item: 'CABBAGE — GLORIA STAR', price: 2.5, custId: 'c1' }];
     DB.meta.prodTidyV1 = null;
+    DB.meta.prodTidyV2 = '2026-01-01'; // clean-up 2 is checked on its own below
     saveDB();
     const n = productsTidy();
     const again = productsTidy();
@@ -144,6 +145,145 @@ const LIBS = {
     'no duplicate in sales picker'
   );
   assert.strictEqual(r.picker.length, 5);
+
+  // ---- clean-up 2: duplicate stock lines merged without losing their sales; every line in the catalogue
+  const r2 = await p.evaluate(() => {
+    const d = today();
+    const keep = JSON.stringify({
+      cat: DB.cat,
+      inv: DB.inv,
+      orders: DB.orders,
+      sowing: DB.sowing,
+      pricehist: DB.pricehist
+    });
+    DB.cat = [
+      ['Onions', 'Red coach'],
+      ['Onions', 'leeks'],
+      ['Herbs and spices', 'Oregano'],
+      ['Herbs and spices', 'Rosemary'],
+      ['Pakchoi', 'Pakchoi'],
+      ['Trays (Empty)', 'Seedling Tray — 200-cell'],
+      ['Sukuma Wiki (Kales)', 'Sweet Georgia'],
+      ['Cabbages', 'Gloria star'],
+      ['Cabbages', 'Gloria F1'],
+      ['Spinach', 'Fordhook Giant'],
+      ['Mint', 'Morrocan mint/tropical'],
+      ['Beetroot', 'Beetroot']
+    ].map((x, i) => ({ id: 'k' + i, group: x[0], name: x[1], price: 2 }));
+    const inv = (id, name, variety, qty) => ({
+      id,
+      name,
+      variety,
+      qty,
+      unit: 'pcs',
+      price: 3,
+      cat: 'Seedlings'
+    });
+    DB.inv = [
+      inv('v01', 'ONIONS', 'REDCOACH', 100),
+      inv('v02', 'Onions', 'red coach', 50),
+      inv('v03', 'ONIONS', 'GIANT LEEKS', 10),
+      inv('v04', 'Onions', 'giant leeks', 5),
+      inv('v05', 'Oregano', '', 7),
+      inv('v06', 'Herbs and spices', 'Oregano', 3),
+      inv('v07', 'rosemary', '', 4),
+      inv('v08', 'Pakchoi', '', 20),
+      inv('v09', 'Pakchoi', 'Pakchoi', 30),
+      inv('v10', 'Trays (Empty)', 'Seedling Tray — 200', 6),
+      inv('v11', 'SUKUMA WIKI', 'SWEET GEORGIA', 400),
+      inv('v12', 'CABBAGE', 'GLORIA STAR', 200),
+      inv('v13', 'Cabbages', 'Gloria F1', 90),
+      inv('v14', 'Spinach', 'Fordhook', 11),
+      inv('v15', 'Spinach', 'Giant', 12),
+      inv('v16', 'Mint chocolate', '', 8),
+      inv('v17', 'mint tropical', '', 9),
+      inv('v18', 'Gravelia', '', 15),
+      inv('v19', 'lemon grass', '', 16),
+      inv('v20', 'Black tray deposit', '', 0),
+      inv('v21', 'white tray deposit', '', 0),
+      inv('v22', 'Beetroot', '', 40)
+    ];
+    DB.orders = [
+      {
+        id: 'q1',
+        no: 'RCP-0101',
+        date: d,
+        custId: 'c1',
+        empId: 'e1',
+        pay: 'Cash',
+        items: [
+          { itemId: 'v02', name: 'Onions — red coach', qty: 5, price: 3 },
+          { itemId: 'v05', name: 'Oregano', qty: 1, price: 3 },
+          { itemId: 'v15', name: 'Spinach — Giant', qty: 2, price: 3 },
+          { itemId: 'v04', name: 'Onions — giant leeks', qty: 1, price: 3 }
+        ],
+        sub: 27,
+        total: 27,
+        paid: 27,
+        balance: 0
+      }
+    ];
+    DB.sowing = [
+      { id: 's1', date: d, crop: 'Spinach', variety: 'Spinach — Fordhook', qty: 100, unit: 'seeds' }
+    ];
+    DB.pricehist = [{ id: 'ph', date: d, item: 'ONIONS — REDCOACH', price: 3, custId: 'c1' }];
+    DB.meta.prodTidyV2 = null;
+    saveDB();
+    productsTidy();
+    const again = productsTidy();
+    const res = {
+      again,
+      inv: DB.inv.map((i) => invLabel(i) + '=' + i.qty).sort(),
+      notInCat: DB.inv
+        .filter((i) => !DB.cat.some((c) => prodMatch(catLabel(c)) === prodMatch(invLabel(i))))
+        .map(invLabel),
+      noVariety: DB.inv
+        .filter((i) => !i.variety && !DB.cat.some((c) => c.group === i.name && c.name === i.name))
+        .map(invLabel),
+      items: DB.orders[0].items.map((x) => x.itemId + ':' + x.name),
+      sow: DB.sowing[0].variety,
+      ph: DB.pricehist[0].item,
+      audit: (DB.audit || [])
+        .map((a) => a.action || a.what || JSON.stringify(a))
+        .filter((x) => /Tidied stock/.test(x))
+    };
+    // the tests below go on with the data from before
+    Object.assign(DB, JSON.parse(keep));
+    saveDB();
+    return res;
+  });
+  console.log('tidy 2', JSON.stringify(r2, null, 1));
+  const has = (l) => assert(r2.inv.includes(l), 'stock line ' + l);
+  has('Onions — Red coach=150');
+  has('Onions — Giant leeks=15');
+  has('Herbs and spices — Oregano=10');
+  has('Herbs and spices — Rosemary=4');
+  has('Pakchoi=50');
+  has('Trays (Empty) — Seedling Tray — 200-cell=6');
+  has('Sukuma Wiki (Kales) — Sweet Georgia=400');
+  has('Cabbages — Gloria star=200');
+  has('Cabbages — Gloria F1=90');
+  has('Spinach — Fordhook Giant=23');
+  has('Mint — Chocolate=8');
+  has('Mint — Tropical=9');
+  has('Mint — Morrocan mint/tropical=0');
+  has('Gravelia=15');
+  has('Lemon Grass=16');
+  has('Tray deposits — Black tray=0');
+  has('Tray deposits — White tray=0');
+  has('Beetroot=40');
+  assert.strictEqual(r2.inv.length, 18);
+  assert.deepStrictEqual(r2.notInCat, [], 'every stock line is in the catalogue');
+  assert.deepStrictEqual(r2.noVariety, [], 'every stock line has a crop and variety');
+  assert.deepStrictEqual(r2.items, [
+    'v01:Onions — Red coach',
+    'v05:Herbs and spices — Oregano',
+    'v14:Spinach — Fordhook Giant',
+    'v03:Onions — Giant leeks'
+  ]);
+  assert.strictEqual(r2.sow, 'Spinach — Fordhook Giant');
+  assert.strictEqual(r2.ph, 'Onions — Red coach');
+  assert.strictEqual(r2.again, 0, 'second run changes nothing');
 
   // ---- catalogue: New product with varieties
   await p.evaluate(() => go('cat'));
@@ -182,7 +322,7 @@ const LIBS = {
   });
   await p.waitForTimeout(200);
   await p.evaluate(() => orderEdit('o2'));
-  await p.selectOption('#oe_emp', 'e2');
+  await p.fill('#oe_emp', 'Wanjiru');
   await p.selectOption('#oe_pay', 'M-Pesa');
   await p.fill('#oe_mref', 'SJK4ABC123');
   await p.click('#modalBox button:has-text("Save")');
@@ -228,9 +368,14 @@ const LIBS = {
   const before = await p.evaluate(() => ({ orders: DB.orders.length, income: DB.income.length }));
   await p.evaluate(() => go('seedpro'));
   await p.fill('#sp_cust', 'Joseph Kimani');
-  await p.fill('#sp_prod', 'SeedPro Tomato F1');
-  await p.fill('#sp_qty', '200');
-  await p.fill('#sp_price', '5');
+  await p.fill('#sp_items .spItem:nth-child(1) .spi_prod', 'Foliar feed 1 L');
+  await p.fill('#sp_items .spItem:nth-child(1) .spi_qty', '200');
+  await p.fill('#sp_items .spItem:nth-child(1) .spi_price', '5');
+  await p.click('button[onclick="spAddItem()"]');
+  await p.fill('#sp_items .spItem:nth-child(2) .spi_prod', 'NPK fertilizer 50 kg');
+  await p.fill('#sp_items .spItem:nth-child(2) .spi_qty', '2');
+  await p.fill('#sp_items .spItem:nth-child(2) .spi_price', '1500');
+  assert(/4,000/.test(await p.textContent('#sp_total')), 'sale total adds the items');
   await p.click('button[onclick="spSaveSale()"]');
   await p.fill('#spr_amt', '600');
   await p.click('button[onclick="spSaveRemit()"]');
@@ -241,10 +386,23 @@ const LIBS = {
     stats: [...document.querySelectorAll('.stat b')].map((e) => e.textContent)
   }));
   console.log('seedpro', sp);
-  assert.deepStrictEqual(sp.recs, ['sale:1000', 'remit:600']);
+  assert.deepStrictEqual(sp.recs, ['sale:1000', 'sale:3000', 'remit:600']);
   assert.strictEqual(sp.orders, before.orders, 'no Mkulima order created');
   assert.strictEqual(sp.income, before.income, 'no Mkulima income created');
-  assert(sp.stats[3].includes('400'), 'balance still to send');
+  assert(sp.stats[3].includes('3,400'), 'balance still to send');
+  // a product bought twice shows as a quick button; tapping it fills the product and its last price
+  await p.evaluate(() => {
+    spQuick('Foliar feed 1 L');
+  });
+  assert.strictEqual(
+    await p.inputValue('#sp_items .spItem:nth-child(1) .spi_price'),
+    '5',
+    'last price filled in'
+  );
+  await p.click('button[onclick="spSaveSale()"]');
+  await p.evaluate(() => go('seedpro'));
+  const chips = await p.evaluate(() => [...document.querySelectorAll('.spChip')].map((b) => b.dataset.p));
+  assert.deepStrictEqual(chips, ['Foliar feed 1 L'], 'often-bought products: ' + chips);
   assert(await p.evaluate(() => SYNC_COLLS.indexOf('seedpro') >= 0), 'SeedPro records sync');
 
   console.log('page errors:', errs);

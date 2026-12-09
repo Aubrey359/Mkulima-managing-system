@@ -14,7 +14,10 @@ function oHandToggle() {
   document.getElementById('o_fwrap').style.display = l ? '' : 'none';
   if (l) {
     var a = document.getElementById('o_daddr');
-    if (a) setTimeout(function () { a.focus(); }, 50);
+    if (a)
+      setTimeout(function () {
+        a.focus();
+      }, 50);
   } else {
     var f = document.getElementById('o_deliv');
     if (f) f.value = '0';

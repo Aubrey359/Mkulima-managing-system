@@ -1,7 +1,8 @@
 /* ================= ACCOUNTING ================= */
 function rAcc() {
   if (!isLoise()) {
-    document.getElementById('content').innerHTML = '<div class="card"><h3>Accounting</h3><p>Restricted to Loise.</p></div>';
+    document.getElementById('content').innerHTML =
+      '<div class="card"><h3>Accounting</h3><p>Restricted to Loise.</p></div>';
     return;
   }
   var m = today().slice(0, 7);
@@ -117,7 +118,7 @@ function monthSales() {
       return monthOf(o.date) === m;
     })
     .forEach(function (o) {
-      var n = empName(o.empId);
+      var n = servedName(o);
       per[n] = (per[n] || 0) + num(o.total);
     });
   var rows = Object.keys(per)
@@ -166,7 +167,7 @@ function printMS() {
       return monthOf(o.date) === m;
     })
     .forEach(function (o) {
-      var n = empName(o.empId);
+      var n = servedName(o);
       per[n] = (per[n] || 0) + num(o.total);
     });
   var rows = Object.keys(per).map(function (k) {

@@ -2622,3 +2622,52 @@ body[data-theme='dark'] .saTrack i {
     font-size: 17px;
   }
 }
+
+/* ===== SeedPro sale items ===== */
+.spItem {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 0.8fr) minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.spi_line {
+  font-size: 13px;
+  white-space: nowrap;
+  min-width: 80px;
+  text-align: right;
+}
+.spOften {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.spChip {
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.spChip small {
+  color: var(--muted);
+}
+@media (max-width: 560px) {
+  .spItem {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .spItem .spi_prod {
+    grid-column: 1 / -1;
+  }
+  .spItem .spi_line {
+    grid-column: 1 / 3;
+    text-align: left;
+  }
+}

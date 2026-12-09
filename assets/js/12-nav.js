@@ -20,6 +20,9 @@ function buildNav() {
   document.getElementById('navList').innerHTML = h;
 }
 function go(id) {
+  // A page the role doesn't have (e.g. Sales and the Dashboard) opens the role's first page instead
+  if (session && ROLES[session.role] && ROLES[session.role].nav.indexOf(id) < 0)
+    id = ROLES[session.role].nav[0];
   CUR = id;
   TAB[id] = TAB[id] || 0;
   document.body.classList.remove('mobileNavOpen');
@@ -37,9 +40,7 @@ function go(id) {
     sow: rSow,
     crm: rCRM,
     cat: rCat,
-    prop: function () {
-      return role() === 'sowing' ? rPropSow() : rProp();
-    },
+    prop: rProp,
     man: rMan,
     acc: rAcc,
     emp: rEmp,
@@ -49,4 +50,6 @@ function go(id) {
     rep: rRep,
     set: rSet
   })[id]();
+  // Remember how the entry forms looked when drawn, so a sync never wipes a half-filled one
+  if (typeof formSnapTake === 'function') formSnapTake();
 }

@@ -83,9 +83,23 @@ function saveInv() {
   var dup = invFor(v ? n + ' — ' + v : n);
   if (dup) {
     var addQ = num(document.getElementById('i_qty').value);
-    if (!confirm('"' + invLabel(dup) + '" is already in stock (' + dup.qty + ' ' + dup.unit + '). Add ' + addQ + ' to that line?')) return;
+    if (
+      !confirm(
+        '"' +
+          invLabel(dup) +
+          '" is already in stock (' +
+          dup.qty +
+          ' ' +
+          dup.unit +
+          '). Add ' +
+          addQ +
+          ' to that line?'
+      )
+    )
+      return;
     dup.qty = num(dup.qty) + addQ;
-    if (num(document.getElementById('i_price').value)) dup.price = num(document.getElementById('i_price').value);
+    if (num(document.getElementById('i_price').value))
+      dup.price = num(document.getElementById('i_price').value);
     logAudit('Stock IN ' + invLabel(dup) + ' x' + addQ);
     saveDB();
     rInv();
@@ -161,7 +175,15 @@ function printInv() {
       tbl(
         ['Item', 'Variety', 'Category', 'Qty', 'Unit', t('price'), 'Value'],
         DB.inv.map(function (i) {
-          return [esc(i.name), esc(i.variety || ''), i.cat, i.qty, i.unit, fmt(i.price), fmt(i.qty * i.price)];
+          return [
+            esc(i.name),
+            esc(i.variety || ''),
+            i.cat,
+            i.qty,
+            i.unit,
+            fmt(i.price),
+            fmt(i.qty * i.price)
+          ];
         })
       ) +
       '<h3 class="right">' +
@@ -174,14 +196,17 @@ function printInv() {
   );
 }
 
-
 function invNameAuto() {
   var el = document.getElementById('i_name');
   if (!el) return;
   var v = el.value.trim().toLowerCase();
   if (!v) return;
   var c = (DB.cat || []).find(function (x) {
-    return catLabel(x).toLowerCase() === v || String(x.group).toLowerCase() === v || String(x.name).toLowerCase() === v;
+    return (
+      catLabel(x).toLowerCase() === v ||
+      String(x.group).toLowerCase() === v ||
+      String(x.name).toLowerCase() === v
+    );
   });
   if (!c) return;
   var vn = document.getElementById('i_var');
@@ -193,33 +218,70 @@ function invNameAuto() {
 }
 
 function invEdit(id) {
-  var it = DB.inv.find(function (x) { return x.id === id; });
+  var it = DB.inv.find(function (x) {
+    return x.id === id;
+  });
   if (!it) return;
   var cats = ['Seedlings', 'Seeds', 'Trays', 'Cocopeat', 'Other'];
   openModal(
-    '<h3>' + t('edit') + ' — ' + t('inv') + '</h3>' +
-    '<div class="frow">' +
-      '<div><label>Item / Crop</label><input id="ie_name" value="' + esc(it.name) + '"></div>' +
-      '<div><label>Variety</label><input id="ie_var" value="' + esc(it.variety || '') + '"></div>' +
+    '<h3>' +
+      t('edit') +
+      ' — ' +
+      t('inv') +
+      '</h3>' +
+      '<div class="frow">' +
+      '<div><label>Item / Crop</label><input id="ie_name" value="' +
+      esc(it.name) +
+      '"></div>' +
+      '<div><label>Variety</label><input id="ie_var" value="' +
+      esc(it.variety || '') +
+      '"></div>' +
       '<div><label>Category</label><select id="ie_cat">' +
-        cats.map(function (c) { return '<option' + (c === it.cat ? ' selected' : '') + '>' + c + '</option>'; }).join('') +
+      cats
+        .map(function (c) {
+          return '<option' + (c === it.cat ? ' selected' : '') + '>' + c + '</option>';
+        })
+        .join('') +
       '</select></div>' +
-      '<div><label>' + t('qty') + '</label><input type="number" id="ie_qty" value="' + it.qty + '"></div>' +
+      '<div><label>' +
+      t('qty') +
+      '</label><input type="number" id="ie_qty" value="' +
+      it.qty +
+      '"></div>' +
       '<div><label>Unit</label><select id="ie_unit">' +
-        ['pcs','trays','kg','bags','litres'].map(function (u) { return '<option' + (u === it.unit ? ' selected' : '') + '>' + u + '</option>'; }).join('') +
+      ['pcs', 'trays', 'kg', 'bags', 'litres']
+        .map(function (u) {
+          return '<option' + (u === it.unit ? ' selected' : '') + '>' + u + '</option>';
+        })
+        .join('') +
       '</select></div>' +
-      '<div><label>' + t('price') + '</label><input type="number" id="ie_price" value="' + it.price + '"></div>' +
-    '</div>' +
-    '<div class="mt"><button class="btn" onclick="saveInvEdit(\'' + id + '\')"><svg class="ic"><use href="#i-save"/></svg> ' + t('save') + '</button> ' +
-    '<button class="btn gray" onclick="closeModal()">' + t('close') + '</button></div>'
+      '<div><label>' +
+      t('price') +
+      '</label><input type="number" id="ie_price" value="' +
+      it.price +
+      '"></div>' +
+      '</div>' +
+      '<div class="mt"><button class="btn" onclick="saveInvEdit(\'' +
+      id +
+      '\')"><svg class="ic"><use href="#i-save"/></svg> ' +
+      t('save') +
+      '</button> ' +
+      '<button class="btn gray" onclick="closeModal()">' +
+      t('close') +
+      '</button></div>'
   );
 }
 
 function saveInvEdit(id) {
-  var it = DB.inv.find(function (x) { return x.id === id; });
+  var it = DB.inv.find(function (x) {
+    return x.id === id;
+  });
   if (!it) return;
   var n = document.getElementById('ie_name').value.trim();
-  if (!n) { alert('Item name?'); return; }
+  if (!n) {
+    alert('Item name?');
+    return;
+  }
   it.name = n;
   it.variety = document.getElementById('ie_var').value.trim();
   it.cat = document.getElementById('ie_cat').value;

@@ -18,19 +18,56 @@ function spSum(list) {
     return a + num(r.total != null ? r.total : r.amount);
   }, 0);
 }
+// SeedPro products, most often bought first, each with the price it was last sold at
 function spProducts() {
-  var seen = {},
-    out = [];
-  spSales()
-    .slice()
-    .reverse()
-    .forEach(function (r) {
-      var k = String(r.product || '').toLowerCase();
-      if (!k || seen[k]) return;
-      seen[k] = 1;
-      out.push({ name: r.product, price: r.price });
+  var by = {};
+  spSales().forEach(function (r) {
+    var k = String(r.product || '')
+      .trim()
+      .toLowerCase();
+    if (!k) return;
+    var b = (by[k] = by[k] || { name: String(r.product).trim(), price: r.price, n: 0, last: '' });
+    b.n++;
+    var when = (r.date || '') + (r.id || '');
+    if (when >= b.last) {
+      b.last = when;
+      b.name = String(r.product).trim();
+      b.price = r.price;
+    }
+  });
+  return Object.keys(by)
+    .map(function (k) {
+      return by[k];
+    })
+    .sort(function (a, b) {
+      return b.n - a.n || (a.name < b.name ? -1 : 1);
     });
-  return out;
+}
+// Quick buttons for the products bought most often: one tap adds the item with its last price
+function spOftenHTML(prods) {
+  var top = prods
+    .filter(function (p) {
+      return p.n >= 2;
+    })
+    .slice(0, 8);
+  if (!top.length) return '';
+  return (
+    '<div class="spOften"><span>Often bought:</span>' +
+    top
+      .map(function (p) {
+        return (
+          '<button type="button" class="spChip" data-p="' +
+          esc(p.name) +
+          '" onclick="spQuick(this.dataset.p)">' +
+          esc(p.name) +
+          ' <small>' +
+          fmt(p.price) +
+          '</small></button>'
+        );
+      })
+      .join('') +
+    '</div>'
+  );
 }
 function rSeedpro() {
   if (!DB.seedpro) DB.seedpro = [];
@@ -62,7 +99,7 @@ function rSeedpro() {
     '">' +
     fmt(sold - sent) +
     '</b></div></div>' +
-    '<div class="card"><h3><svg class="ic"><use href="#i-receipt"/></svg> Record a SeedPro sale</h3>' +
+    '<div class="card" data-draft="1"><h3><svg class="ic"><use href="#i-receipt"/></svg> Record a SeedPro sale</h3>' +
     '<p style="font-size:12px;color:var(--muted);margin-bottom:6px">For SeedPro products only. These sales are kept apart: they are not added to Mkulima sales, income, the dashboard or reports.</p>' +
     '<div class="frow">' +
     '<div><label>' +
@@ -80,22 +117,21 @@ function rSeedpro() {
       })
       .join('') +
     '</datalist></div>' +
-    '<div><label>SeedPro product</label><input id="sp_prod" list="sp_prod_dl" placeholder="e.g. Foliar feed 1 L, NPK fertilizer 50 kg" oninput="spProdAuto()"><datalist id="sp_prod_dl">' +
+    '</div>' +
+    spOftenHTML(prods) +
+    '<label>Items</label><div id="sp_items"></div>' +
+    '<datalist id="sp_prod_dl">' +
     prods
       .map(function (p) {
         return '<option value="' + esc(p.name) + '">';
       })
       .join('') +
-    '</datalist></div>' +
-    '<div><label>' +
-    t('qty') +
-    '</label><input type="number" id="sp_qty" min="0" oninput="spCalc()"></div>' +
-    '<div><label>' +
-    t('price') +
-    ' (KES)</label><input type="number" id="sp_price" min="0" step="0.5" oninput="spCalc()"></div>' +
-    '<div><label>' +
-    t('total') +
-    '</label><input id="sp_total" readonly></div>' +
+    '</datalist>' +
+    '<div class="rowflex mt" style="justify-content:space-between;align-items:center"><button class="btn gray sm" type="button" onclick="spAddItem()"><svg class="ic"><use href="#i-plus"/></svg> Add item</button>' +
+    '<span>Total: <b id="sp_total">' +
+    fmt(0) +
+    '</b></span></div>' +
+    '<div class="frow">' +
     '<div><label>Payment method</label><select id="sp_pay"><option>' +
     t('cash') +
     '</option><option>M-Pesa</option><option>' +
@@ -117,7 +153,7 @@ function rSeedpro() {
     '</div><button class="btn" onclick="spSaveSale()"><svg class="ic"><use href="#i-save"/></svg> ' +
     t('save') +
     '</button></div>' +
-    '<div class="card"><h3><svg class="ic"><use href="#i-wallet"/></svg> Record money sent to SeedPro</h3>' +
+    '<div class="card" data-draft="1"><h3><svg class="ic"><use href="#i-wallet"/></svg> Record money sent to SeedPro</h3>' +
     '<div class="frow">' +
     '<div><label>' +
     t('date') +
@@ -150,22 +186,80 @@ function rSeedpro() {
     t('export') +
     '</button></div><div id="sp_list"></div></div>';
   document.getElementById('content').innerHTML = h;
+  spAddItem();
   rSeedproList();
 }
-function spProdAuto() {
-  var v = document.getElementById('sp_prod').value.trim().toLowerCase();
+function spAddItem(prod, price) {
+  var box = document.getElementById('sp_items');
+  if (!box) return;
+  var row = document.createElement('div');
+  row.className = 'spItem';
+  row.innerHTML =
+    '<input class="spi_prod" list="sp_prod_dl" placeholder="Product, e.g. Foliar feed 1 L" oninput="spProdAuto(this)">' +
+    '<input class="spi_qty" type="number" min="0" placeholder="Qty" oninput="spCalc()">' +
+    '<input class="spi_price" type="number" min="0" step="0.5" placeholder="Price" oninput="spCalc()">' +
+    '<b class="spi_line">' +
+    fmt(0) +
+    '</b>' +
+    '<button type="button" class="btn red sm" title="Remove" onclick="this.parentNode.remove();spCalc()">x</button>';
+  box.appendChild(row);
+  if (prod) {
+    row.querySelector('.spi_prod').value = prod;
+    row.querySelector('.spi_price').value = price != null ? price : '';
+    row.querySelector('.spi_qty').value = 1;
+    spCalc();
+  }
+  return row;
+}
+// Tap an "often bought" product: add 1 more if it is already on the sale, otherwise add it
+function spQuick(name) {
   var p = spProducts().find(function (x) {
-    return String(x.name).toLowerCase() === v;
+    return x.name === name;
   });
-  var pr = document.getElementById('sp_price');
+  var rows = [].slice.call(document.querySelectorAll('#sp_items .spItem'));
+  var same = rows.find(function (r) {
+    return r.querySelector('.spi_prod').value.trim().toLowerCase() === name.toLowerCase();
+  });
+  if (same) {
+    var q = same.querySelector('.spi_qty');
+    q.value = num(q.value) + 1;
+    spCalc();
+    return;
+  }
+  var empty = rows.find(function (r) {
+    return !r.querySelector('.spi_prod').value.trim();
+  });
+  if (empty) {
+    empty.querySelector('.spi_prod').value = name;
+    empty.querySelector('.spi_price').value = p ? p.price : '';
+    empty.querySelector('.spi_qty').value = 1;
+    spCalc();
+  } else spAddItem(name, p ? p.price : '');
+}
+// Typing a product sold before fills in its last price
+function spProdAuto(inp) {
+  var v = inp.value.trim().toLowerCase();
+  var p = spProducts().find(function (x) {
+    return x.name.toLowerCase() === v;
+  });
+  var pr = inp.parentNode.querySelector('.spi_price');
   if (p && !num(pr.value)) {
     pr.value = p.price;
+    var q = inp.parentNode.querySelector('.spi_qty');
+    if (!num(q.value)) q.value = 1;
     spCalc();
   }
 }
 function spCalc() {
-  document.getElementById('sp_total').value =
-    num(document.getElementById('sp_qty').value) * num(document.getElementById('sp_price').value);
+  var tot = 0;
+  document.querySelectorAll('#sp_items .spItem').forEach(function (r) {
+    var line = num(r.querySelector('.spi_qty').value) * num(r.querySelector('.spi_price').value);
+    r.querySelector('.spi_line').textContent = fmt(line);
+    tot += line;
+  });
+  var el = document.getElementById('sp_total');
+  if (el) el.textContent = fmt(tot);
+  return tot;
 }
 function spFiltered() {
   return (DB.seedpro || [])
@@ -207,28 +301,52 @@ function rSeedproList() {
     '</p>';
 }
 function spSaveSale() {
-  var prod = document.getElementById('sp_prod').value.trim(),
-    qty = num(document.getElementById('sp_qty').value),
-    price = num(document.getElementById('sp_price').value);
-  if (!prod || !(qty > 0)) {
-    alert('Product and quantity are needed');
+  var items = [],
+    bad = false;
+  document.querySelectorAll('#sp_items .spItem').forEach(function (r) {
+    var prod = r.querySelector('.spi_prod').value.trim(),
+      qty = num(r.querySelector('.spi_qty').value),
+      price = num(r.querySelector('.spi_price').value);
+    if (!prod && !qty) return;
+    if (!prod || !(qty > 0)) bad = true;
+    else items.push({ prod: prod, qty: qty, price: price });
+  });
+  if (bad || !items.length) {
+    alert('Each item needs a product and a quantity');
     return;
   }
-  var r = {
-    id: uid(),
-    type: 'sale',
-    date: document.getElementById('sp_date').value || today(),
-    cust: document.getElementById('sp_cust').value.trim(),
-    product: prod,
-    qty: qty,
-    price: price,
-    total: qty * price,
-    pay: document.getElementById('sp_pay').value,
-    empId: document.getElementById('sp_emp').value,
-    notes: document.getElementById('sp_notes').value.trim()
-  };
-  DB.seedpro.push(r);
-  logAudit('SeedPro sale — ' + prod + ' ×' + qty + ' — ' + fmt(r.total));
+  var saleId = uid(),
+    base = {
+      type: 'sale',
+      saleId: saleId,
+      date: document.getElementById('sp_date').value || today(),
+      cust: document.getElementById('sp_cust').value.trim(),
+      pay: document.getElementById('sp_pay').value,
+      empId: document.getElementById('sp_emp').value,
+      notes: document.getElementById('sp_notes').value.trim()
+    };
+  var total = 0;
+  items.forEach(function (it, i) {
+    var r = Object.assign({}, base, {
+      id: saleId + (items.length > 1 ? '-' + i : ''),
+      product: it.prod,
+      qty: it.qty,
+      price: it.price,
+      total: it.qty * it.price
+    });
+    total += r.total;
+    DB.seedpro.push(r);
+  });
+  logAudit(
+    'SeedPro sale — ' +
+      items
+        .map(function (it) {
+          return it.prod + ' ×' + it.qty;
+        })
+        .join(', ') +
+      ' — ' +
+      fmt(total)
+  );
   saveDB();
   rSeedpro();
 }

@@ -78,14 +78,19 @@ function syncSaveShadow() {
 // What a role may upload (the server enforces the same rule)
 function syncWritable(coll, r) {
   r = r || role();
-  return r === 'loise' || r === 'sales' || (r === 'sowing' && (coll === 'sowing' || coll === 'audit'));
+  return (
+    r === 'loise' ||
+    r === 'sales' ||
+    (r === 'sowing' && ['sowing', 'audit', 'prop', 'cust', 'income'].indexOf(coll) >= 0)
+  );
 }
 // Expenses are Loise-only; other roles must never keep them on the device
 function syncReadable(coll, r) {
   r = r || role();
   if (r === 'loise') return true;
   if (coll === 'exp') return false;
-  if (r === 'sowing') return ['sowing', 'inv', 'cat', 'bookings', 'prop', '_meta'].indexOf(coll) >= 0;
+  if (r === 'sowing')
+    return ['sowing', 'inv', 'cat', 'bookings', 'prop', 'cust', 'income', '_meta'].indexOf(coll) >= 0;
   return r === 'sales';
 }
 function syncPurgeExpenses() {
@@ -204,7 +209,10 @@ function syncFetchSince(since) {
 }
 
 function fullResync() {
-  if (!SB || !session) { alert(noConnMsg ? noConnMsg() : 'Not signed in'); return; }
+  if (!SB || !session) {
+    alert(noConnMsg ? noConnMsg() : 'Not signed in');
+    return;
+  }
   syncPush()
     .catch(function () {})
     .then(function () {
@@ -217,7 +225,7 @@ function fullResync() {
       if (typeof syncRefreshView === 'function') syncRefreshView();
     })
     .catch(function (e) {
-      alert((typeof netErr === 'function' && netErr(e)) ? noConnMsg() : (e.message || e));
+      alert(typeof netErr === 'function' && netErr(e) ? noConnMsg() : e.message || e);
     });
 }
 function syncPull() {
@@ -379,14 +387,18 @@ function syncStop() {
  A background sync must never redraw over a form the person is part way through. */
 var FORM_SNAP = null;
 function formSnap() {
-  var f = document.querySelector('#content [data-draft]');
-  if (!f) return null;
+  var forms = document.querySelectorAll('#content [data-draft]');
+  if (!forms.length) return null;
   var out = [];
-  f.querySelectorAll('input,select,textarea').forEach(function (el) {
-    out.push(el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? '1' : '0') : el.value);
-  });
-  f.querySelectorAll('#o_items tr, #b_items tr').forEach(function () {
-    out.push('row');
+  forms.forEach(function (f) {
+    f.querySelectorAll('input,select,textarea').forEach(function (el) {
+      out.push(el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? '1' : '0') : el.value);
+    });
+    f.querySelectorAll('#o_items tr, #b_items tr, #s_items tr, #pj_items > *, #sp_items .spItem').forEach(
+      function () {
+        out.push('row');
+      }
+    );
   });
   return out.join('\u0001');
 }
@@ -515,8 +527,11 @@ function numTake(prefix) {
 }
 // Reserve a number for every prefix that has none (only Loise and Sales issue documents)
 function numRefill(prefixes) {
-  if (!SB || !session || !SYNC.started || (role() !== 'loise' && role() !== 'sales')) return;
+  if (!SB || !session || !SYNC.started) return;
+  // The Sowing Team only numbers propagation jobs
+  var allowed = role() === 'sowing' ? ['PRP'] : role() === 'loise' || role() === 'sales' ? NUM_PREFIXES : [];
   (prefixes || NUM_PREFIXES).forEach(function (prefix) {
+    if (allowed.indexOf(prefix) < 0) return;
     if (numPool()[prefix] || NUM_BUSY[prefix]) return;
     NUM_BUSY[prefix] = true;
     SB.rpc('next_counter', { p_name: prefix, p_min: (DB.meta[prefix] || 0) + 1 })

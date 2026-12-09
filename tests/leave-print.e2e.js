@@ -198,7 +198,7 @@ const LIBS = {
   assert.ok(await p.evaluate(() => !!document.querySelector('button[onclick="printBlankSow()"]')));
   console.log('blank sowing sheet  OK');
 
-  // ---- Sowing Team sees propagation jobs, view only, without money
+  // ---- Sowing Team gets the full propagation page
   await p.evaluate(() => {
     DB.prop = [
       {
@@ -232,14 +232,22 @@ const LIBS = {
   assert.ok(await p.evaluate(() => ROLES.sowing.nav.includes('prop')), 'propagation in the sowing menu');
   await p.evaluate(() => go('prop'));
   const sv = await p.evaluate(() => ({
-    text: document.getElementById('content').innerText,
-    cards: document.querySelectorAll('#pjs_list .bkCard').length,
-    btns: document.querySelectorAll('#content button').length
+    text: document.getElementById('content').innerText
   }));
-  assert.strictEqual(sv.cards, 1, 'collected jobs hidden by default');
-  assert.ok(/Anna F1/.test(sv.text) && /1,500/.test(sv.text) && /2026-12-20/.test(sv.text), sv.text);
-  assert.ok(!/KES|Paid|Balance|Fee/.test(sv.text), 'no money shown to the Sowing Team');
-  assert.strictEqual(sv.btns, 0, 'view only');
+  assert.ok(/New Propagation Job/.test(sv.text), 'the Sowing Team gets the full propagation page');
+  assert.ok(/Anna F1/.test(sv.text), sv.text);
+  // and cannot open pages outside their menu
+  assert.strictEqual(await p.evaluate(() => (go('dash'), CUR)), 'sow', 'no dashboard for the Sowing Team');
+  assert.strictEqual(
+    await p.evaluate(() => {
+      session = { role: 'sales', u: 'Sales' };
+      go('dash');
+      session = { role: 'sowing', u: 'Sowing' };
+      return CUR;
+    }),
+    'sales',
+    'no dashboard for Sales'
+  );
   console.log('sowing sees propagation  OK');
 
   // ---- Sowing analytics: seeds per day and per week, who planted, crops

@@ -10,7 +10,7 @@ const SBJS = fs.readFileSync(require.resolve('@supabase/supabase-js/dist/umd/sup
 const users = {
   loise: { pw: 'L-start1', must: true },
   sales: { pw: 'S-start1', must: true },
-  sowing: { pw: 'mkulima-sowing-open', must: false }
+  sowing: { pw: 'not-set-yet-' + Math.random(), must: false }
 };
 const rows = new Map();
 const counters = {};
@@ -63,8 +63,16 @@ const canRead = (r, c) =>
   r === 'loise' ||
   (r === 'sales' && c !== 'exp') ||
   (r === 'sowing' && ['sowing', 'inv', 'cat', 'bookings', 'prop', '_meta'].includes(c));
+// Sowing also reads and writes propagation clients and propagation payments (row checks below)
+const propRow = (c, id, data) =>
+  (c === 'cust' &&
+    ((data && data.custType === 'Propagates own seeds') ||
+      [...rows.values()].some((j) => j.coll === 'prop' && !j.deleted && j.data && j.data.custId === id))) ||
+  (c === 'income' && /^Propagation /.test((data && data.src) || ''));
 const canWrite = (r, c) =>
-  r === 'loise' || r === 'sales' || (r === 'sowing' && ['sowing', 'audit'].includes(c));
+  r === 'loise' ||
+  r === 'sales' ||
+  (r === 'sowing' && ['sowing', 'audit', 'prop', 'cust', 'income'].includes(c));
 const log = [];
 async function handle(route, dev) {
   const req = route.request(),
@@ -118,7 +126,8 @@ async function handle(route, dev) {
   if (!role) return J(401, { message: 'JWT required' });
   if (p === '/rest/v1/rpc/set_role_password') {
     const b = JSON.parse(body);
-    if (b.target_role === 'sowing') return J(400, { message: 'Sowing Team signs in without a password' });
+    if (b.target_role === 'sowing' && role !== 'loise')
+      return J(400, { message: 'Only Loise sets the Sowing Team password' });
     if (role !== 'loise' && role !== b.target_role) return J(400, { message: 'Not allowed' });
     if ((b.new_password || '').length < 6)
       return J(400, { message: 'Password must be at least 6 characters' });
@@ -128,7 +137,8 @@ async function handle(route, dev) {
   }
   if (p === '/rest/v1/rpc/next_counter') {
     const b = JSON.parse(body);
-    if (!['loise', 'sales'].includes(role)) return J(400, { message: 'Not allowed' });
+    if (!(['loise', 'sales'].includes(role) || (role === 'sowing' && b.p_name === 'PRP')))
+      return J(400, { message: 'Not allowed' });
     counters[b.p_name] = Math.max(counters[b.p_name] || 0, (b.p_min || 1) - 1) + 1;
     return J(200, counters[b.p_name]);
   }
@@ -136,7 +146,13 @@ async function handle(route, dev) {
     if (req.method() === 'POST') {
       const arr = JSON.parse(body);
       for (const r of arr)
-        if (!canWrite(role, r.coll))
+        if (
+          !canWrite(role, r.coll) ||
+          (role === 'sowing' &&
+            ['cust', 'income'].includes(r.coll) &&
+            !r.deleted &&
+            !propRow(r.coll, r.id, r.data))
+        )
           return J(403, {
             code: '42501',
             message: 'new row violates row-level security policy for table "records"'
@@ -149,7 +165,9 @@ async function handle(route, dev) {
       return J(201);
     }
     if (req.method() === 'GET') {
-      let out = [...rows.values()].filter((r) => canRead(role, r.coll));
+      let out = [...rows.values()].filter(
+        (r) => canRead(role, r.coll) || (role === 'sowing' && propRow(r.coll, r.id, r.data))
+      );
       const gt = u.searchParams.get('updated_at');
       if (gt) out = out.filter((r) => r.updated_at > gt.replace(/^gt\./, ''));
       out.sort((a, b) => (a.updated_at < b.updated_at ? -1 : a.updated_at > b.updated_at ? 1 : 0));
@@ -343,39 +361,126 @@ async function handle(route, dev) {
   await sync(B);
   await sync(A);
   // (Loise's device also adds a stock line for each catalogue product: inv-...)
-  assert.deepEqual(await q(A, () => DB.inv.map((i) => i.id).filter((id) => id.indexOf('inv-') !== 0).sort()), ['i1', 'i2']);
+  assert.deepEqual(
+    await q(A, () =>
+      DB.inv
+        .map((i) => i.id)
+        .filter((id) => id.indexOf('inv-') !== 0)
+        .sort()
+    ),
+    ['i1', 'i2']
+  );
   // (Loise's device also adds a stock line for each catalogue product: inv-...)
-  assert.deepEqual(await q(B, () => DB.inv.map((i) => i.id).filter((id) => id.indexOf('inv-') !== 0).sort()), ['i1', 'i2']);
+  assert.deepEqual(
+    await q(B, () =>
+      DB.inv
+        .map((i) => i.id)
+        .filter((id) => id.indexOf('inv-') !== 0)
+        .sort()
+    ),
+    ['i1', 'i2']
+  );
 
-  // 7. Sowing team: one tap, no password; sees sowing/stock but not money, customers or sales
+  // 7. Sowing team: Loise sets its password; Sowing signs in with it, sees sowing, stock and
+  //    propagation (clients, jobs, payments) but not other customers, sales or expenses
+  await q(A, () => go('set'));
+  await A.waitForTimeout(200);
+  await A.selectOption('#cp_r', 'sowing');
+  await A.fill('#cp_p', 'Sow-2026');
+  await A.fill('#cp_p2', 'Sow-2026');
+  await q(A, () => changePwFromSettings());
+  await A.waitForTimeout(400);
+  assert.equal(users.sowing.pw, 'Sow-2026', 'Loise set the Sowing Team password');
+  await q(A, () => {
+    DB.cust.push({ id: 'pc1', name: 'Prop Client', phone: '0700000001', custType: 'Propagates own seeds' });
+    DB.income.push({
+      id: 'pi1',
+      date: today(),
+      src: 'Propagation PRP-0001 — Prop Client',
+      amount: 300,
+      method: 'Cash'
+    });
+    DB.prop.push({
+      id: 'pj1',
+      no: 'PRP-0001',
+      custId: 'pc1',
+      variety: 'Tomato',
+      qty: 300,
+      rate: 1,
+      total: 300,
+      paid: 300,
+      status: 'Sown',
+      date: today()
+    });
+    saveDB();
+  });
+  await sync(A);
   const C = await device('C');
   await q(C, () => pickRole('sowing'));
-  await C.waitForTimeout(600);
-  assert(await vis(C, 'app'), 'sowing opens with one tap');
-  assert(!(await vis(C, 'pwBox')) && !(await vis(C, 'pwNewBox')), 'no password asked');
+  await C.waitForTimeout(200);
+  assert(await vis(C, 'pwBox'), 'sowing asks for a password now');
+  await login(C, 'sowing', 'Sow-2026');
+  await C.waitForTimeout(400);
+  assert(await vis(C, 'app'), 'sowing signs in with its password');
   await sync(C);
   assert.equal(await q(C, () => DB.exp.length), 0, 'sowing cannot see expenses');
-  assert.equal(
-    await q(C, () => DB.cust.length + DB.orders.length),
-    0,
-    'sowing cannot see customers or sales'
+  assert.equal(await q(C, () => DB.orders.length), 0, 'sowing cannot see sales');
+  assert.deepEqual(
+    await q(C, () => DB.cust.map((c) => c.id)),
+    ['pc1'],
+    'sowing sees only propagation clients'
+  );
+  assert.deepEqual(
+    await q(C, () => DB.income.map((i) => i.id)),
+    ['pi1'],
+    'sowing sees only propagation payments'
   );
   assert.equal(await q(C, () => DB.inv.length), await q(A, () => DB.inv.length), 'sowing sees stock');
+  // Sowing records a propagation payment and a new job; both upload
   await q(C, () => {
+    DB.income.push({
+      id: 'pi2',
+      date: today(),
+      src: 'Propagation PRP-0001 — Prop Client',
+      amount: 100,
+      method: 'M-Pesa'
+    });
+    DB.prop.push({
+      id: 'pj2',
+      no: 'PRP-0002',
+      custId: 'pc1',
+      variety: 'Cabbage',
+      qty: 100,
+      total: 100,
+      paid: 0,
+      status: 'Sown',
+      date: today()
+    });
     DB.sowing.push({ id: 's1', variety: 'Zara F1', date: today() });
     saveDB();
   });
   await sync(C);
   await sync(A);
   assert.equal(await q(A, () => DB.sowing.filter((s) => s.id === 's1').length), 1);
-  assert(!serverColl('audit').length || true);
+  assert.equal(
+    await q(A, () => DB.prop.filter((j) => j.id === 'pj2').length),
+    1,
+    'propagation job from Sowing uploaded'
+  );
+  assert.equal(
+    await q(A, () => DB.income.filter((i) => i.id === 'pi2').length),
+    1,
+    'propagation payment from Sowing uploaded'
+  );
+  assert.equal(await q(C, () => syncPendingKeys().length), 0, 'nothing left waiting on the Sowing device');
 
-  // 8. Loise changes the Sales password from Settings (Sowing is not offered); logout; login again
+  // 8. Loise changes the Sales password from Settings; logout; login again
   await q(A, () => go('set'));
   await A.waitForTimeout(200);
   assert.deepEqual(await q(A, () => [...document.querySelectorAll('#cp_r option')].map((o) => o.value)), [
     'loise',
-    'sales'
+    'sales',
+    'sowing'
   ]);
   await A.selectOption('#cp_r', 'sales');
   await A.fill('#cp_p', 'Sales-2027');
@@ -398,7 +503,7 @@ async function handle(route, dev) {
   // 9. role switch on one device clears the previous role's copy
   await q(B, () => doLogout(true));
   await B.waitForTimeout(800);
-  await q(B, () => pickRole('sowing'));
+  await login(B, 'sowing', 'Sow-2026');
   await B.waitForTimeout(600);
   await sync(B);
   assert.equal(await q(B, () => DB.exp.length), 0, 'sales data wiped for sowing');

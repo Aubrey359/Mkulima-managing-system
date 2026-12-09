@@ -3,7 +3,7 @@ function rSow() {
   var h =
     hint('sow') +
     (role() === 'sowing' ? remCardHTML() : '') +
-    '<div class="card"><h3>' +
+    '<div class="card" data-draft="1"><h3>' +
     t('add') +
     ' — ' +
     t('sow') +

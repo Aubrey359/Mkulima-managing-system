@@ -191,7 +191,7 @@ function printDoc(orderId, type) {
     method: o.pay,
     mpesa: o.mpesa,
     comm: o.comm,
-    empName2: empName(o.empId),
+    empName2: servedName(o),
     notes: o.notes || '',
     tel: COMPANY.tel,
     delno: '',
@@ -273,7 +273,7 @@ function receiptHTML(o) {
     '<td style="text-align:right;vertical-align:top"><div style="font-size:10.5px;color:#557">' +
     t('tended').toUpperCase() +
     '</div><div style="font-size:15px;font-weight:800">' +
-    (o.empId ? esc(empFirstName(o.empId)) : '—') +
+    (servedName(o) !== '—' ? esc(String(servedName(o)).split(' ')[0]) : '—') +
     '</div><div style="font-size:12px">' +
     esc(o.comm || '') +
     '</div></td></tr></table></div>' +
@@ -370,7 +370,7 @@ function receiptHTML(o) {
     '<div style="padding:4px 18px 12px;font-size:11px">' +
     t('tended') +
     ': ' +
-    (o.empId ? esc(empName(o.empId)) : '&nbsp;') +
+    (servedName(o) !== '—' ? esc(servedName(o)) : '&nbsp;') +
     '</div>' +
     '<div style="background:#14532d;color:#fff;text-align:center;padding:9px;font-size:12.5px"><b>' +
     (sw ? 'Karibu tena!' : 'Thank you — Karibu tena!') +

@@ -57,7 +57,7 @@ function genRep(type) {
           o.no,
           o.date,
           custName(o.custId),
-          empName(o.empId),
+          servedName(o),
           o.comm,
           o.items
             .map(function (x) {

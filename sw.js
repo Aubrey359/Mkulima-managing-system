@@ -3,7 +3,7 @@
 //   saved copy used when offline or when the network takes longer than a few seconds.
 // - The pinned libraries from CDNs: saved copy first (their content never changes).
 // - Everything else (Supabase sign-in and data) is left alone; syncing handles being offline.
-var CACHE = 'mk-app-v16';
+var CACHE = 'mk-app-v17';
 var NETWORK_WAIT_MS = 2000;
 var CDN = [
   'https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js',

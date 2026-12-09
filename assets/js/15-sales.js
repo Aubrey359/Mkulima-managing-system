@@ -51,18 +51,9 @@ function orderForm() {
     '<div><label>New customer type (if not found above)</label><select id="o_newctype"><option value="">—</option><option>Propagates own seeds</option><option>Buys ready seedlings</option><option>Other</option></select></div>' +
     '<div><label>' +
     t('tended') +
-    ' (' +
-    t('employee') +
-    ')</label><select id="o_emp"><option value="">—</option><option value="loise">Loise</option>' +
-    DB.emp
-      .filter(function (e) {
-        return e.status === 'Active' && /sales/i.test((e.rank || '') + ' ' + (e.dept || ''));
-      })
-      .map(function (e) {
-        return '<option value="' + e.id + '">' + esc(e.name) + '</option>';
-      })
-      .join('') +
-    '</select></div>' +
+    '</label>' +
+    servedInput('o_emp') +
+    '</div>' +
     '<div><label>' +
     t('communicated') +
     '</label><select id="o_comm"><option>' +
@@ -434,7 +425,9 @@ function saveOrder() {
     no: nextNo('RCP'),
     date: document.getElementById('o_date').value,
     custId: custId,
-    empId: document.getElementById('o_emp').value,
+    empId: servedFrom(document.getElementById('o_emp').value).empId,
+    servedBy: servedFrom(document.getElementById('o_emp').value).servedBy,
+    at: new Date().toISOString(),
     comm: document.getElementById('o_comm').value,
     items: items,
     sub: sub,
@@ -489,7 +482,18 @@ function saveOrder() {
   var autop = document.getElementById('o_autoprint').checked;
   TAB.sales = 1;
   rSales();
-  if (autop && confirm('Print receipt now?\n\nCustomer: ' + custName(custId) + '\nTotal: ' + fmt(total) + '\nBalance: ' + fmt(total - paid) + '\n\nOK = print receipt'))
+  if (
+    autop &&
+    confirm(
+      'Print receipt now?\n\nCustomer: ' +
+        custName(custId) +
+        '\nTotal: ' +
+        fmt(total) +
+        '\nBalance: ' +
+        fmt(total - paid) +
+        '\n\nOK = print receipt'
+    )
+  )
     setTimeout(function () {
       printDoc(o.id, 'Receipt');
     }, 200);
@@ -520,7 +524,7 @@ function orderBook() {
     '<label style="display:flex;align-items:center;gap:5px;margin:0;font-weight:600;color:var(--muted)"><input type="checkbox" id="ob_fu" style="width:auto" onchange="applyOrderFilters()"> <svg class="ic"><use href="#i-flag"/></svg> ' +
     t('needfu') +
     '</label>' +
-    "<button class=\"btn blue sm\" onclick=\"exportRows('OrderBook',filteredOrders().map(function(o){return{No:o.no,Date:o.date,Customer:custName(o.custId),Phone:(DB.cust.find(function(c){return c.id===o.custId})||{}).phone||'',TendedBy:empName(o.empId),Communication:o.comm,Items:(o.items||[]).map(function(x){return x.name+' x'+x.qty}).join('; '),Subtotal:o.sub,Discount:o.disc,VAT:o.vat,DeliveryFee:(o.delivFee|| (o.deliver&&o.deliver.fee)||0),Total:o.total,Paid:o.paid,Balance:o.balance,Method:o.pay}}))\">" +
+    "<button class=\"btn blue sm\" onclick=\"exportRows('OrderBook',filteredOrders().map(function(o){return{No:o.no,Date:o.date,Customer:custName(o.custId),Phone:(DB.cust.find(function(c){return c.id===o.custId})||{}).phone||'',TendedBy:servedName(o),Time:orderTime(o),Communication:o.comm,Items:(o.items||[]).map(function(x){return x.name+' x'+x.qty}).join('; '),Subtotal:o.sub,Discount:o.disc,VAT:o.vat,DeliveryFee:(o.delivFee|| (o.deliver&&o.deliver.fee)||0),Total:o.total,Paid:o.paid,Balance:o.balance,Method:o.pay}}))\">" +
     t('export') +
     '</button>' +
     '<button class="btn sm" onclick="printOrderBook()"><svg class="ic"><use href="#i-printer"/></svg> ' +
@@ -540,7 +544,7 @@ function filteredOrders() {
     fu = document.getElementById('ob_fu').checked;
   return DB.orders.filter(function (o) {
     if (monthOf(o.date) !== m) return false;
-    if (e && o.empId !== e) return false;
+    if (e && o.empId !== e && servedName(o) !== empName(e)) return false;
     if (fu && !o.follow) return false;
     if (q) {
       var c = DB.cust.find(function (x) {
@@ -556,7 +560,8 @@ function filteredOrders() {
     return true;
   });
 }
-var OB_PAGE = 1, OB_PAGE_SIZE = 10;
+var OB_PAGE = 1,
+  OB_PAGE_SIZE = 10;
 function changeOBPage(d) {
   OB_PAGE += d;
   renderOBTable();
@@ -574,60 +579,65 @@ function renderOBTable() {
   if (OB_PAGE > pages) OB_PAGE = pages;
   if (OB_PAGE < 1) OB_PAGE = 1;
   var start = (OB_PAGE - 1) * OB_PAGE_SIZE;
-  var pageList = list.slice().reverse().slice(start, start + OB_PAGE_SIZE);
-  var rows = pageList
-    .map(function (o) {
-      var c = DB.cust.find(function (x) {
-        return x.id === o.custId;
-      });
-      return [
-        o.no + '<br><small>' + o.date + '</small>',
-        '<b>' + esc(custName(o.custId)) + '</b><br><small>' + esc((c && c.phone) || '') + '</small>',
-        esc(empName(o.empId)),
-        esc(o.comm),
-        (function (its) {
-          var s = its
-            .slice(0, 3)
-            .map(function (x) {
-              return esc(x.name) + ' ×' + x.qty;
-            })
-            .join('<br>');
-          if (its.length > 3) s += '<br><small>+' + (its.length - 3) + ' more</small>';
-          return s + delivTag(o);
-        })(o.items || []),
-        fmt(o.total),
-        payBadge(o),
-        '<button class="btn gray sm" onclick="viewOrder(\'' +
-          o.id +
-          '\')">View</button> ' +
-        '<button class="btn sm" onclick="printDoc(\'' +
-          o.id +
-          '\',\'Receipt\')"><svg class="ic"><use href="#i-printer"/></svg> ' +
-          t('receipt') +
-          '</button> ' +
-          (num(o.balance) > 0
-            ? '<button class="btn amber sm" onclick="payModal(\'' +
-              o.id +
-              '\')"><svg class="ic"><use href="#i-cash"/></svg></button> '
-            : '') +
-          '<button class="btn gray sm" onclick="printDoc(\'' +
-          o.id +
-          "','Invoice')\">Invoice</button> <button class=\"btn " +
-          (o.follow ? 'amber' : 'gray') +
-          ' sm" title="' +
-          t('follow') +
-          '" onclick="flagFollow(\'' +
-          o.id +
-          '\')"><svg class="ic"><use href="#i-flag"/></svg></button>' +
-          (isLoise()
-            ? ' <button class="btn gray sm" title="Edit seller or payment method" onclick="orderEdit(\'' +
-              o.id +
-              '\')"><svg class="ic"><use href="#i-pencil"/></svg></button> <button class="btn red sm" title="Delete receipt" onclick="delOrder(\'' +
-              o.id +
-              '\')">x</button>'
-            : '')
-      ];
+  var pageList = list
+    .slice()
+    .reverse()
+    .slice(start, start + OB_PAGE_SIZE);
+  var rows = pageList.map(function (o) {
+    var c = DB.cust.find(function (x) {
+      return x.id === o.custId;
     });
+    return [
+      o.no + '<br><small>' + o.date + '</small>',
+      '<b>' + esc(custName(o.custId)) + '</b><br><small>' + esc((c && c.phone) || '') + '</small>',
+      '<b>' +
+        esc(servedName(o)) +
+        '</b>' +
+        (orderTime(o) ? '<br><small>at ' + orderTime(o) + '</small>' : ''),
+      esc(o.comm),
+      (function (its) {
+        var s = its
+          .slice(0, 3)
+          .map(function (x) {
+            return esc(x.name) + ' ×' + x.qty;
+          })
+          .join('<br>');
+        if (its.length > 3) s += '<br><small>+' + (its.length - 3) + ' more</small>';
+        return s + delivTag(o);
+      })(o.items || []),
+      fmt(o.total),
+      payBadge(o),
+      '<button class="btn gray sm" onclick="viewOrder(\'' +
+        o.id +
+        '\')">View</button> ' +
+        '<button class="btn sm" onclick="printDoc(\'' +
+        o.id +
+        '\',\'Receipt\')"><svg class="ic"><use href="#i-printer"/></svg> ' +
+        t('receipt') +
+        '</button> ' +
+        (num(o.balance) > 0
+          ? '<button class="btn amber sm" onclick="payModal(\'' +
+            o.id +
+            '\')"><svg class="ic"><use href="#i-cash"/></svg></button> '
+          : '') +
+        '<button class="btn gray sm" onclick="printDoc(\'' +
+        o.id +
+        "','Invoice')\">Invoice</button> <button class=\"btn " +
+        (o.follow ? 'amber' : 'gray') +
+        ' sm" title="' +
+        t('follow') +
+        '" onclick="flagFollow(\'' +
+        o.id +
+        '\')"><svg class="ic"><use href="#i-flag"/></svg></button>' +
+        (isLoise()
+          ? ' <button class="btn gray sm" title="Edit seller or payment method" onclick="orderEdit(\'' +
+            o.id +
+            '\')"><svg class="ic"><use href="#i-pencil"/></svg></button> <button class="btn red sm" title="Delete receipt" onclick="delOrder(\'' +
+            o.id +
+            '\')">x</button>'
+          : '')
+    ];
+  });
   document.getElementById('ob_tbl').innerHTML =
     tbl(
       [
@@ -648,16 +658,25 @@ function renderOBTable() {
     fmt(total) +
     '</b> (' +
     list.length +
-    ' orders)</span><span class="rowflex" style="gap:6px"><button class="btn gray sm" onclick="changeOBPage(-1)" ' + (OB_PAGE <= 1 ? 'disabled' : '') + '>‹ Prev</button><span style="font-size:12px">Page ' + OB_PAGE + ' / ' + pages + '</span><button class="btn gray sm" onclick="changeOBPage(1)" ' + (OB_PAGE >= pages ? 'disabled' : '') + '>Next ›</button></span></div>';
+    ' orders)</span><span class="rowflex" style="gap:6px"><button class="btn gray sm" onclick="changeOBPage(-1)" ' +
+    (OB_PAGE <= 1 ? 'disabled' : '') +
+    '>‹ Prev</button><span style="font-size:12px">Page ' +
+    OB_PAGE +
+    ' / ' +
+    pages +
+    '</span><button class="btn gray sm" onclick="changeOBPage(1)" ' +
+    (OB_PAGE >= pages ? 'disabled' : '') +
+    '>Next ›</button></span></div>';
 }
 function viewOrder(id) {
   var o = DB.orders.find(function (x) {
     return x.id === id;
   });
   if (!o) return;
-  var c = DB.cust.find(function (x) {
-    return x.id === o.custId;
-  }) || {};
+  var c =
+    DB.cust.find(function (x) {
+      return x.id === o.custId;
+    }) || {};
   var h =
     '<h3>' +
     esc(o.no) +
@@ -666,8 +685,9 @@ function viewOrder(id) {
     '</h3>' +
     '<p style="font-size:12px;color:var(--muted)">' +
     esc(o.date) +
+    (orderTime(o) ? ' ' + orderTime(o) : '') +
     ' · ' +
-    esc(empName(o.empId)) +
+    esc(servedName(o)) +
     ' · ' +
     esc(o.comm) +
     '</p>' +
@@ -698,7 +718,7 @@ function viewOrder(id) {
     (o.notes ? '<p style="font-size:12px"><b>Notes:</b> ' + esc(o.notes) + '</p>' : '') +
     '<div class="mt rowflex"><button class="btn sm" onclick="closeModal();printDoc(\'' +
     o.id +
-    '\',\'Receipt\')">' +
+    "','Receipt')\">" +
     t('receipt') +
     '</button>' +
     (isLoise()
@@ -852,7 +872,7 @@ function printOrderBook() {
       o.no,
       o.date,
       custName(o.custId),
-      empName(o.empId),
+      servedName(o),
       o.comm,
       (o.items || [])
         .map(function (x) {
@@ -914,9 +934,6 @@ function orderEdit(id) {
     return x.id === id;
   });
   if (!o) return;
-  var emps = DB.emp.filter(function (e) {
-    return e.status === 'Active' || e.id === o.empId;
-  });
   var methods = [t('cash'), 'M-Pesa', t('bank'), t('credit')];
   if (o.pay && methods.indexOf(o.pay) < 0) methods.push(o.pay);
   openModal(
@@ -933,15 +950,9 @@ function orderEdit(id) {
       '</p>' +
       '<div class="frow"><div><label>' +
       t('tended') +
-      '</label><select id="oe_emp"><option value="">—</option><option value="loise"' +
-      (o.empId === 'loise' ? ' selected' : '') +
-      '>Loise</option>' +
-      emps
-        .map(function (e) {
-          return '<option value="' + e.id + '"' + (e.id === o.empId ? ' selected' : '') + '>' + esc(e.name) + '</option>';
-        })
-        .join('') +
-      '</select></div><div><label>Payment method</label><select id="oe_pay" onchange="document.getElementById(\'oe_mwrap\').style.display=this.value===\'M-Pesa\'?\'\':\'none\'">' +
+      '</label>' +
+      servedInput('oe_emp', o) +
+      "</div><div><label>Payment method</label><select id=\"oe_pay\" onchange=\"document.getElementById('oe_mwrap').style.display=this.value==='M-Pesa'?'':'none'\">" +
       methods
         .map(function (m) {
           return '<option' + (m === o.pay ? ' selected' : '') + '>' + esc(m) + '</option>';
@@ -968,7 +979,8 @@ function orderEditSave(id) {
     return x.id === id;
   });
   if (!o) return;
-  var emp = document.getElementById('oe_emp').value,
+  var sv = servedFrom(document.getElementById('oe_emp').value),
+    emp = sv.empId,
     pay = document.getElementById('oe_pay').value,
     mref = pay === 'M-Pesa' ? (document.getElementById('oe_mref').value || '').trim().toUpperCase() : '';
   if (mref && !mpesaCodeOk(mref)) {
@@ -976,7 +988,8 @@ function orderEditSave(id) {
     return;
   }
   var changes = [];
-  if (emp !== (o.empId || '')) changes.push('served by ' + empName(o.empId) + ' → ' + empName(emp));
+  var newName = sv.servedBy || empName(emp);
+  if (newName !== servedName(o)) changes.push('served by ' + servedName(o) + ' → ' + newName);
   if (pay !== o.pay) changes.push('payment ' + (o.pay || '—') + ' → ' + pay);
   if ((mref || null) !== (o.mpesa || null) && pay === 'M-Pesa') changes.push('M-Pesa code ' + (mref || '—'));
   if (!changes.length) {
@@ -990,6 +1003,7 @@ function orderEditSave(id) {
     inc.mpesa = pay === 'M-Pesa' ? mref || null : null;
   }
   o.empId = emp;
+  o.servedBy = sv.servedBy;
   o.pay = pay;
   o.mpesa = pay === 'M-Pesa' ? mref || null : null;
   var c = DB.cust.find(function (x) {
@@ -1021,7 +1035,17 @@ function delOrder(id) {
       fmt(o.total) +
       '?<br><small>' +
       (inc.length
-        ? 'Its ' + inc.length + ' income entr' + (inc.length > 1 ? 'ies' : 'y') + ' (' + fmt(inc.reduce(function (a, i) { return a + num(i.amount); }, 0)) + ') will be removed too. '
+        ? 'Its ' +
+          inc.length +
+          ' income entr' +
+          (inc.length > 1 ? 'ies' : 'y') +
+          ' (' +
+          fmt(
+            inc.reduce(function (a, i) {
+              return a + num(i.amount);
+            }, 0)
+          ) +
+          ') will be removed too. '
         : '') +
       (back.length ? 'Stock it took will be put back. ' : '') +
       'This cannot be undone.</small>',

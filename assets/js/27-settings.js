@@ -113,7 +113,7 @@ function rSet() {
     (isLoise()
       ? '<div class="card"><h3><svg class="ic"><use href="#i-key"/></svg> ' +
         t('password') +
-        '</h3><div class="frow"><div><label>Role</label><select id="cp_r"><option value="loise">Loise</option><option value="sales">Sales</option></select></div><div><label>' +
+        '</h3><div class="frow"><div><label>Role</label><select id="cp_r"><option value="loise">Loise</option><option value="sales">Sales</option><option value="sowing">Sowing Team</option></select></div><div><label>' +
         t('password') +
         '</label><input id="cp_p" type="password" autocomplete="new-password"></div><div><label>Repeat password</label><input id="cp_p2" type="password" autocomplete="new-password"></div></div>' +
         '<button class="btn" onclick="changePwFromSettings()"><svg class="ic"><use href="#i-save"/></svg></button></div>' +
@@ -139,11 +139,8 @@ function rSet() {
     (isLoise()
       ? '<div class="mt"><button class="btn" onclick="fullResync()"><svg class="ic"><use href="#i-download"/></svg> Re-sync all data from server</button><p style="font-size:12px;color:var(--muted);margin-top:6px">Pulls every record from the server, in case some are missing on this device.</p></div>'
       : '') +
-    '<div class="mt"><label>Idle ' +
-    (LANG === 'sw' ? 'muda' : 'timeout') +
-    ' (min)</label><input type="number" id="idle_min" value="' +
-    IDLE_MIN +
-    '" style="width:100px"><button class="btn sm" onclick="IDLE_MIN=num(idle_min.value)||20;resetIdle();alert(\'Saved\')"><svg class="ic"><use href="#i-save"/></svg></button></div></div>' +
+    '</div>' +
+    (isLoise() ? idleCard() : '') +
     '<div class="card"><h3>Tools</h3><div class="rowflex"><button class="btn gray" onclick="loadDemo()">Demo Data</button>' +
     '<button class="btn" onclick="startTut()"><svg class="ic"><use href="#i-play"/></svg> Tutorial</button>' +
     '<button class="btn gray" onclick="showDupModal()"><svg class="ic"><use href="#i-copy"/></svg> Duplicate Detector</button>' +
@@ -227,7 +224,12 @@ function rAuditList() {
     })
     .slice(0, 300)
     .map(function (a) {
-      return [new Date(a.date).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }), esc(a.user), esc(a.role || ''), esc(a.action)];
+      return [
+        new Date(a.date).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }),
+        esc(a.user),
+        esc(a.role || ''),
+        esc(a.action)
+      ];
     });
   var el = document.getElementById('au_tbl');
   if (el) el.innerHTML = tbl(['When', 'User', 'Role', 'Action'], rows);
@@ -237,7 +239,12 @@ function printAudit() {
     .slice()
     .reverse()
     .map(function (a) {
-      return [new Date(a.date).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }), esc(a.user), esc(a.role || ''), esc(a.action)];
+      return [
+        new Date(a.date).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }),
+        esc(a.user),
+        esc(a.role || ''),
+        esc(a.action)
+      ];
     });
   printHTML('<h2>Audit Trail — ' + today() + '</h2>' + tbl(['When', 'User', 'Role', 'Action'], rows));
 }

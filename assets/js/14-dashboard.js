@@ -82,16 +82,8 @@ function rDash() {
     fmt(mIncome) +
     '</b></div>' +
     (isLoise()
-      ? '<div class="stat"><span>' +
-        t('expenses') +
-        ' (' +
-        m +
-        ')</span><b>' +
-        fmt(mExp) +
-        '</b></div>'
-      : '<div class="stat"><span>' +
-        t('expenses') +
-        '</span><b>Restricted</b></div>') +
+      ? '<div class="stat"><span>' + t('expenses') + ' (' + m + ')</span><b>' + fmt(mExp) + '</b></div>'
+      : '<div class="stat"><span>' + t('expenses') + '</span><b>Restricted</b></div>') +
     '<div class="stat"><span>' +
     t('credit') +
     ' (' +
@@ -140,7 +132,7 @@ function rDash() {
         .slice(-6)
         .reverse()
         .map(function (o) {
-          return [o.date, esc(custName(o.custId)), esc(empName(o.empId)), fmt(o.total), payBadge(o)];
+          return [o.date, esc(custName(o.custId)), esc(servedName(o)), fmt(o.total), payBadge(o)];
         })
     ) +
     '</div>' +
@@ -309,7 +301,7 @@ function drawCharts() {
       return monthOf(o.date) === m;
     })
     .forEach(function (o) {
-      var n = empName(o.empId);
+      var n = servedName(o);
       per[n] = (per[n] || 0) + num(o.total);
     });
   var en = Object.keys(per);
@@ -393,7 +385,10 @@ function bookBadge(b) {
 /* ---------- Welcome card for Loise ---------- */
 function welcomeHTML() {
   var d = today();
-  var hr = Number(new Date().toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', hour: '2-digit', hour12: false })) % 24;
+  var hr =
+    Number(
+      new Date().toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', hour: '2-digit', hour12: false })
+    ) % 24;
   var hi =
     LANG === 'sw'
       ? hr < 12
@@ -444,7 +439,10 @@ function welcomeHTML() {
     ' · ' +
     (LANG === 'sw' ? 'Karibu Mkulima Mdogo Seedlings' : 'Welcome back to Mkulima Mdogo Seedlings') +
     '</p></div><svg class="ic welcomeIc"><use href="#i-sprout"/></svg></div><div class="welcomeTiles">' +
-    tile(LANG === 'sw' ? 'Mauzo ya leo' : "Today's sales", fmt(sold) + ' <small>(' + todays.length + ')</small>') +
+    tile(
+      LANG === 'sw' ? 'Mauzo ya leo' : "Today's sales",
+      fmt(sold) + ' <small>(' + todays.length + ')</small>'
+    ) +
     tile(LANG === 'sw' ? 'Pesa iliyopokelewa leo' : 'Received today', fmt(got)) +
     tile(LANG === 'sw' ? 'Bookings za wiki hii' : 'Bookings due this week', due) +
     tile(LANG === 'sw' ? 'Madeni ya wateja' : 'Customers owe', fmt(owed)) +

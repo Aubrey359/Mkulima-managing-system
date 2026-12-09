@@ -53,8 +53,10 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   assert(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls the page');
-  const saved = await page.evaluate(async () =>
-    (await (await caches.open('mk-app-v5')).keys()).map((r) => new URL(r.url).pathname)
+  const CACHE = /var CACHE = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'))[1];
+  const saved = await page.evaluate(
+    async (c) => (await (await caches.open(c)).keys()).map((r) => new URL(r.url).pathname),
+    CACHE
   );
   console.log('saved for offline:', saved.length, 'files');
   assert(
