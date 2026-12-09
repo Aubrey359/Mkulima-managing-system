@@ -184,6 +184,64 @@ const LIBS = {
   assert.strictEqual(await p.evaluate(() => DB.bookings.length), 0, 'delete asks, then deletes');
   console.log('bookings cards on phone  OK');
 
+  // ---- blank sowing sheet: logo, the four columns, empty rows
+  await p.evaluate(() => {
+    window.__prints = [];
+    go('sow');
+    printBlankSow();
+  });
+  await p.waitForFunction(() => window.__prints.length >= 1);
+  const sheet = await p.evaluate(() => window.__prints[0]);
+  assert.ok((sheet.match(/<img src="data:image\/png/g) || []).length >= 2, 'blank sheet has the logo');
+  ['DATE', 'NAME', 'CROP', 'QUANTITY'].forEach((h) => assert.ok(sheet.includes('>' + h + '<'), h));
+  assert.strictEqual((sheet.match(/<tr style="height:32px">/g) || []).length, 26, '26 empty rows');
+  assert.ok(await p.evaluate(() => !!document.querySelector('button[onclick="printBlankSow()"]')));
+  console.log('blank sowing sheet  OK');
+
+  // ---- Sowing Team sees propagation jobs, view only, without money
+  await p.evaluate(() => {
+    DB.prop = [
+      {
+        id: 'j1',
+        no: 'PRP-1',
+        custId: 'x',
+        variety: 'Tomato — Anna F1',
+        qty: 1500,
+        rate: 1,
+        total: 1500,
+        paid: 0,
+        date: '2026-12-01',
+        ready: '2026-12-20',
+        status: 'Sown',
+        src: 'Own seeds'
+      },
+      {
+        id: 'j2',
+        no: 'PRP-2',
+        custId: 'x',
+        variety: 'Cabbage',
+        qty: 800,
+        total: 800,
+        paid: 800,
+        status: 'Collected'
+      }
+    ];
+    saveDB();
+    session = { role: 'sowing', u: 'Sowing' };
+  });
+  assert.ok(await p.evaluate(() => ROLES.sowing.nav.includes('prop')), 'propagation in the sowing menu');
+  await p.evaluate(() => go('prop'));
+  const sv = await p.evaluate(() => ({
+    text: document.getElementById('content').innerText,
+    cards: document.querySelectorAll('#pjs_list .bkCard').length,
+    btns: document.querySelectorAll('#content button').length
+  }));
+  assert.strictEqual(sv.cards, 1, 'collected jobs hidden by default');
+  assert.ok(/Anna F1/.test(sv.text) && /1,500/.test(sv.text) && /2026-12-20/.test(sv.text), sv.text);
+  assert.ok(!/KES|Paid|Balance|Fee/.test(sv.text), 'no money shown to the Sowing Team');
+  assert.strictEqual(sv.btns, 0, 'view only');
+  console.log('sowing sees propagation  OK');
+
   assert.deepStrictEqual(errs, [], 'no page errors');
   await b.close();
   server.close();

@@ -502,3 +502,76 @@ function printProp() {
       )
   );
 }
+
+/* Sowing Team: propagation jobs to sow and look after, view only (no fees, payments or phone numbers).
+ Customer names are not available to the Sowing Team, so jobs show their job number. */
+function rPropSow() {
+  var active = DB.prop.filter(function (j) {
+    return j.status !== 'Collected';
+  });
+  var soon = active.filter(function (j) {
+    return j.ready && j.ready <= addDays(today(), 7);
+  });
+  var h =
+    '<div class="pageHint"><svg class="ic"><use href="#i-bulb"/></svg> <b>Propagation:</b> seeds clients bring for us to raise. See what to sow, how many, and when each job should be ready.</div>' +
+    '<div class="grid c3"><div class="stat"><span>Jobs in progress</span><b>' +
+    active.length +
+    '</b></div><div class="stat"><span>Seedlings in progress</span><b>' +
+    active
+      .reduce(function (a, j) {
+        return a + num(j.qty);
+      }, 0)
+      .toLocaleString() +
+    '</b></div><div class="stat"><span>Ready within 7 days</span><b>' +
+    soon.length +
+    '</b></div></div>' +
+    '<div class="card"><h3><svg class="ic"><use href="#i-leaf"/></svg> Propagation Jobs</h3><div class="toolbar"><input id="pjs_q" placeholder="Search job / variety / seed source" oninput="rPropSowList()" style="min-width:220px"><select id="pjs_st" onchange="rPropSowList()"><option value="">Not collected yet</option><option>Sown</option><option>Ready</option><option>Collected</option><option value="all">All</option></select></div><div id="pjs_list"></div></div>';
+  document.getElementById('content').innerHTML = h;
+  rPropSowList();
+}
+function rPropSowList() {
+  var q = (document.getElementById('pjs_q').value || '').toLowerCase(),
+    st = document.getElementById('pjs_st').value;
+  var list = DB.prop
+    .filter(function (j) {
+      if (!st && j.status === 'Collected') return false;
+      if (st && st !== 'all' && j.status !== st) return false;
+      return (
+        !q ||
+        (j.no || '').toLowerCase().indexOf(q) >= 0 ||
+        (j.variety || '').toLowerCase().indexOf(q) >= 0 ||
+        (j.src || '').toLowerCase().indexOf(q) >= 0
+      );
+    })
+    .sort(function (a, b) {
+      return (a.ready || '9999') < (b.ready || '9999') ? -1 : 1;
+    });
+  document.getElementById('pjs_list').innerHTML = list.length
+    ? '<div class="bkList">' +
+      list
+        .map(function (j) {
+          return (
+            '<div class="bkCard"><div class="bkHead"><b class="bkCust">' +
+            esc(j.variety || '—') +
+            '</b>' +
+            propBadge(j.status) +
+            '</div><div class="bkMoney"><div><span>Seedlings</span><b>' +
+            num(j.qty).toLocaleString() +
+            '</b></div><div><span>Received</span><b>' +
+            esc(j.date || '—') +
+            '</b></div><div><span>Expected ready</span><b>' +
+            esc(j.ready || '—') +
+            '</b></div></div><div class="bkMeta"><span>Job <b>' +
+            esc(j.no || '') +
+            '</b></span><span>Seed: ' +
+            esc(j.src || 'Own seeds') +
+            '</span>' +
+            (j.seedExpiry ? '<span>Seed expiry: ' + esc(j.seedExpiry) + '</span>' : '') +
+            (j.notes ? '<span>' + esc(j.notes) + '</span>' : '') +
+            '</div></div>'
+          );
+        })
+        .join('') +
+      '</div>'
+    : '<p class="muted">' + t('nothing') + '</p>';
+}

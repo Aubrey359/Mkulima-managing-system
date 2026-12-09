@@ -225,7 +225,11 @@ var ROLES = {
     desc: 'Sales, customers, attendance, stock & reports (no employee management)',
     nav: ['dash', 'sales', 'book', 'inv', 'cat', 'sow', 'prop', 'man', 'crm', 'att', 'seedpro', 'rep']
   },
-  sowing: { label: 'Sowing Team', desc: 'Sowing records & sowing report only — no password', nav: ['sow'] }
+  sowing: {
+    label: 'Sowing Team',
+    desc: 'Sowing records, blank sowing sheet & propagation jobs (view only) — no password',
+    nav: ['sow', 'prop']
+  }
 };
 var NAV = {
   dash: ['<svg class="ic"><use href="#i-chart"/></svg>', 'Dashboard'],
@@ -259,7 +263,8 @@ var TIPS = {
   emp: 'Staff records, salaries, loans & advances (Loise only)',
   att: 'Daily attendance: present, absent or on leave',
   purch: 'Suppliers and purchases — restocks add to inventory',
-  seedpro: 'SeedPro foliars and fertilizers we sell for them, and the money sent over — kept out of Mkulima sales',
+  seedpro:
+    'SeedPro foliars and fertilizers we sell for them, and the money sent over — kept out of Mkulima sales',
   rep: 'One-click printable reports including the daily Z-summary',
   set: 'Passwords, appearance themes, backups and data tools'
 };

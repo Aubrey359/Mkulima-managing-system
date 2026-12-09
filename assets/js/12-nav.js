@@ -37,7 +37,9 @@ function go(id) {
     sow: rSow,
     crm: rCRM,
     cat: rCat,
-    prop: rProp,
+    prop: function () {
+      return role() === 'sowing' ? rPropSow() : rProp();
+    },
     man: rMan,
     acc: rAcc,
     emp: rEmp,

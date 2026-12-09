@@ -36,7 +36,7 @@ function rSow() {
     '</button>' +
     '<button class="btn sm" onclick="printSow()"><svg class="ic"><use href="#i-printer"/></svg> ' +
     t('print') +
-    '</button></div><div id="sow_tbl"></div></div>';
+    '</button><button class="btn amber sm" onclick="printBlankSow()"><svg class="ic"><use href="#i-printer"/></svg> Blank sowing sheet</button></div><div id="sow_tbl"></div></div>';
   document.getElementById('content').innerHTML = h;
   sAddItemRow();
   rSowList();
@@ -109,7 +109,7 @@ function saveSow() {
       return x.id === vid;
     });
     var custom = tr.querySelector('.si_custom');
-    var variety = v ? invLabel(v) : (custom ? custom.value.trim() : '');
+    var variety = v ? invLabel(v) : custom ? custom.value.trim() : '';
     if (!variety) return;
     if (seen[variety]) {
       alert('Duplicate product: ' + variety);
@@ -242,7 +242,11 @@ function renderCal() {
       : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var total = 0;
   for (var q = 1; q <= days; q++) total += calEvents(m + '-' + String(q).padStart(2, '0')).length;
-      var title = dt.toLocaleDateString(LANG === 'sw' ? 'sw-KE' : 'en-KE', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+  var title = dt.toLocaleDateString(LANG === 'sw' ? 'sw-KE' : 'en-KE', {
+    timeZone: 'UTC',
+    month: 'long',
+    year: 'numeric'
+  });
   var h =
     '<div class="calHead"><div class="calMonth">' +
     esc(title) +
@@ -312,7 +316,13 @@ function dayInfo(ds) {
   var d = utcDay(ds);
   var h =
     '<h3><svg class="ic"><use href="#i-calendar"/></svg> ' +
-    d.toLocaleDateString('en-KE', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
+    d.toLocaleDateString('en-KE', {
+      timeZone: 'UTC',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }) +
     '</h3>';
   h += ev.length
     ? ev
@@ -378,9 +388,9 @@ function rSowList() {
         '<button class="btn gray sm" onclick="editSow(\'' +
           s.id +
           '\')">Edit</button> ' +
-        (role() !== 'sowing'
-          ? '<button class="btn sm" onclick="sowReady(\'' + s.id + '\')">Ready → Stock</button> '
-          : '') +
+          (role() !== 'sowing'
+            ? '<button class="btn sm" onclick="sowReady(\'' + s.id + '\')">Ready → Stock</button> '
+            : '') +
           '<button class="btn red sm" onclick="DB.sowing=DB.sowing.filter(function(x){return x.id!==\'' +
           s.id +
           '\'});saveDB();rSowList();renderCal()">x</button>'
@@ -539,5 +549,28 @@ function printSow() {
         ['Planted', t('variety'), t('qty'), 'Expected', 'Seed Co.', 'Expiry', t('status'), t('notes')],
         rows
       )
+  );
+}
+
+// Empty sowing sheet (Date, Name, Crop, Quantity) with the company header and logo,
+// for the sowing team to fill in by hand. One A4 page; print more copies from the print dialog.
+function printBlankSow() {
+  var rows = '';
+  for (var i = 0; i < 26; i++) rows += '<tr style="height:32px"><td></td><td></td><td></td><td></td></tr>';
+  var cell = 'border:1px solid #555;padding:6px 8px;text-align:left';
+  printHTML(
+    '<h2 style="text-align:center;margin:4px 0 8px">SOWING RECORD SHEET</h2>' +
+      '<p style="margin:0 0 8px;font-size:12px">Month: ______________________ &nbsp;&nbsp; Sheet no: ________</p>' +
+      '<table class="blankSow" style="width:100%;border-collapse:collapse;table-layout:fixed">' +
+      '<colgroup><col style="width:15%"><col style="width:22%"><col style="width:38%"><col style="width:25%"></colgroup>' +
+      '<thead><tr>' +
+      ['DATE', 'NAME', 'CROP', 'QUANTITY']
+        .map(function (h) {
+          return '<th style="' + cell + ';background:#e8f5e9">' + h + '</th>';
+        })
+        .join('') +
+      '</tr></thead><tbody>' +
+      rows.replace(/<td><\/td>/g, '<td style="' + cell + '"></td>') +
+      '</tbody></table>'
   );
 }
