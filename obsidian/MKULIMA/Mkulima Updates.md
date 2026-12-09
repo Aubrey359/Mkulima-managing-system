@@ -2,12 +2,36 @@
 tags:
   - mkulima
   - changelog
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Mkulima Updates
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
+
+## 2026-12-09: Sowing analytics, logo fix (live)
+- **Seeds planted** card in the Sowing Book:
+  - **By day:** a month calendar with the seeds planted each day (darker green = more) and a week total on each row. Tap a day to see what was planted and by whom.
+  - **By week:** one bar per week, Monday to Sunday.
+  - Totals for the month, this week, average per planting day and the best day, plus bars for **who planted** and **which crops**.
+- **Sowing form:** new **Sown by** box (names are suggested once used). Choosing **trays** asks for the tray size (128, 200, 336 or 442 cells) so trays count as seeds. Seeds is now the default unit. Entries that can't be counted as seeds (grams, trays with no size) are listed under the calendar, not guessed.
+- **Logo on printouts:** the logo is now a fixed-size picture (some phone browsers, notably iPhone Safari, could shrink the old one to nothing), and printing waits until it is ready. The wait announced on 8 December had not actually been saved; it is now.
+- Merged into `main` (commit `e30bd91`).
+
+## 2026-12-09: Blank sowing sheet, Propagation for the Sowing Team (live)
+- **Blank sowing sheet** button in the Sowing Book: one A4 page with the company header and logo and an empty **Date / Name / Crop / Quantity** table (26 rows) to fill in by hand, replacing the hand-ruled paper.
+- **Sowing Team** now has **Propagation** in its menu: a view-only list of jobs not yet collected (variety, seedlings, date received, expected ready, seed source and expiry, status). No fees, payments or customer details; jobs show their job number.
+- Merged into `main` (commit `9ad22c1`).
+
+## 2026-12-08: SeedPro wording (live)
+- SeedPro sells **foliars and fertilizers**, not seedlings. The product box example and the page hints now say so.
+
+## 2026-12-08: Leave, printouts, catalogue detail, bookings cards (live)
+- **Attendance:** marking **Leave** asks for the date the worker is back, and every day until then is filled in as leave. **Present** asks only for **time in** (time out removed). Marking an early return as Present removes the rest of that leave.
+- **Printouts:** the logo is embedded in the page so it also prints offline; the logo file is now kept for offline use.
+- **Catalogue:** each variety can have a **description** and **days to be ready**, and shows its **stock on hand**. Each crop shows its price range and total stock. Varieties are stacked rows, so nothing scrolls sideways on a phone. The printed price list includes the new detail.
+- **Bookings:** one **card** per booking, each product on its own line (quantity × price and amount), total / deposit / balance in three boxes, pick-up date, delivery place and Via underneath. Deleting a booking now asks first.
+- Merged into `main` (commit `34fd1bc`).
 
 ## 2026-12-08: Propagation totals, receipts, Via, Already delivered (live)
 - **Propagation:** every variety row shows its own fee, and the total fee, paid and balance update as rows are added, changed or removed. Money paid is now spread across the jobs in order (it used to go only to the first job, so anything over its fee was lost from the records). Paying more than the total fee asks before recording only the total.
