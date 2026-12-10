@@ -38,6 +38,12 @@ function rRep() {
     '"></div></div></div>';
   document.getElementById('content').innerHTML = h;
 }
+// Money received for propagation (deposits and later payments), from the income records
+function propIncome(test) {
+  return (DB.income || []).filter(function (i) {
+    return /^Propagation /.test(i.src || '') && test(i.date || '');
+  });
+}
 function genRep(type) {
   if ((type === 'exp' || type === 'profit') && !isLoise()) {
     alert('Restricted to Loise.');
@@ -85,6 +91,38 @@ function genRep(type) {
       ': ' +
       fmt(tot) +
       '</h3>';
+    var pin = propIncome(function (d) {
+      return monthOf(d) === m;
+    });
+    var pTot = pin.reduce(function (a, i) {
+      return a + num(i.amount);
+    }, 0);
+    var sRec = DB.orders
+      .filter(function (o) {
+        return monthOf(o.date) === m;
+      })
+      .reduce(function (a, o) {
+        return a + num(o.paid);
+      }, 0);
+    body +=
+      '<h3 style="margin-top:14px">Propagation payments</h3>' +
+      tbl(
+        [t('date'), 'Details', t('method'), 'Amount'],
+        pin.map(function (i) {
+          return [i.date, esc(i.src), esc(i.method || ''), fmt(i.amount)];
+        })
+      ) +
+      '<h3 class="right">Propagation: ' +
+      fmt(pTot) +
+      '</h3>' +
+      tbl(
+        ['', 'Amount'],
+        [
+          ['Received on sales', fmt(sRec)],
+          ['Received for propagation', fmt(pTot)],
+          ['<b>Total cash received</b>', '<b>' + fmt(sRec + pTot) + '</b>']
+        ]
+      );
   } else if (type === 'profit') {
     title = 'P&L — ' + m;
     var inc = DB.income
@@ -122,9 +160,25 @@ function genRep(type) {
     var gross = os.reduce(function (a, o) {
       return a + num(o.total);
     }, 0);
-    var received = os.reduce(function (a, o) {
-      return a + num(o.paid);
+    var pinD = propIncome(function (x) {
+      return x === d;
+    });
+    var propD = pinD.reduce(function (a, i) {
+      return a + num(i.amount);
     }, 0);
+    var byPM = {};
+    pinD.forEach(function (i) {
+      var k = /m-?pesa/i.test(i.method || '')
+        ? 'M-Pesa'
+        : /bank/i.test(i.method || '')
+          ? t('bank')
+          : t('cash');
+      byPM[k] = (byPM[k] || 0) + num(i.amount);
+    });
+    var received =
+      os.reduce(function (a, o) {
+        return a + num(o.paid);
+      }, 0) + propD;
     var creditIssued = os.reduce(function (a, o) {
       return a + num(o.balance);
     }, 0);
@@ -153,8 +207,15 @@ function genRep(type) {
           ['— ' + t('cash'), fmt(byM[t('cash')] || 0)],
           ['— M-Pesa', fmt(byM['M-Pesa'] || 0)],
           ['— ' + t('bank'), fmt(byM[t('bank')] || 0)],
-          ['— ' + t('credit') + ' ' + t('receive') + 'd', fmt(byM[t('credit')] || 0)],
-          ['<b>' + t('receive') + 'd ' + t('total') + '</b>', '<b>' + fmt(received) + '</b>'],
+          ['— ' + t('credit') + (LANG === 'sw' ? ' (iliyolipwa)' : ' paid'), fmt(byM[t('credit')] || 0)],
+          ['Propagation (' + pinD.length + ')', fmt(propD)],
+          ['— ' + t('cash'), fmt(byPM[t('cash')] || 0)],
+          ['— M-Pesa', fmt(byPM['M-Pesa'] || 0)],
+          ['— ' + t('bank'), fmt(byPM[t('bank')] || 0)],
+          [
+            '<b>' + (LANG === 'sw' ? 'Jumla ya pesa iliyopokelewa' : 'Total cash received') + '</b>',
+            '<b>' + fmt(received) + '</b>'
+          ],
           [t('credit') + ' (' + (LANG === 'sw' ? 'deni mpya' : 'issued') + ')', fmt(creditIssued)]
         ]
           .concat(isLoise() ? [[t('expenses'), fmt(expD)]] : [])

@@ -81,6 +81,42 @@ const LIBS = {
   ]);
   assert.deepStrictEqual(jobs.income, [1800]);
 
+  // one receipt lists every variety the client brought, with the totals
+  const slip = await p.evaluate(() => {
+    let out = '';
+    const keep = printHTML;
+    printHTML = (h) => (out = h);
+    propSlip(DB.prop[1].id);
+    printHTML = keep;
+    return out;
+  });
+  assert.ok(/Anna F1/.test(slip) && /Gloria F1/.test(slip), 'both varieties on one receipt');
+  assert.ok(
+    /Varieties \(2\)/.test(slip) && /2,500/.test(slip) && /1,800/.test(slip) && /700/.test(slip),
+    slip
+  );
+
+  // propagation money is in the daily summary and the monthly sales report
+  const reps = await p.evaluate(() => {
+    let out = [];
+    const keep = printHTML;
+    printHTML = (h) => out.push(h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+    go('rep');
+    document.getElementById('r_d').value = DB.prop[0].date;
+    document.getElementById('r_m').value = DB.prop[0].date.slice(0, 7);
+    genRep('z');
+    genRep('sales');
+    printHTML = keep;
+    return out;
+  });
+  console.log(
+    'reports',
+    reps.map((r) => r.slice(0, 400))
+  );
+  assert.ok(/Propagation \(1\) KES 1,800/.test(reps[0]), 'propagation in the daily summary');
+  assert.ok(/Total cash received KES 1,800/.test(reps[0]), 'counted in the total received');
+  assert.ok(/Total cash received KES 1,800/.test(reps[1]), 'counted in the monthly total');
+
   // ---- sale form: Already delivered
   await p.evaluate(() => {
     DB.cust.push({ id: 'c1', name: 'Joseph Kimani', phone: '0713000000' });

@@ -195,7 +195,9 @@ function propSave() {
     ready = g('pj_ready'),
     notes = g('pj_notes'),
     method = g('pj_method');
-  var paidRemaining = paidTotal;
+  var paidRemaining = paidTotal,
+    grp = uid(),
+    made = [];
   rows.forEach(function (row, idx) {
     var total = row.qty * row.rate;
     var paid = Math.min(paidRemaining, total);
@@ -214,9 +216,11 @@ function propSave() {
       date: date,
       ready: ready,
       status: 'Sown',
-      notes: notes
+      notes: notes,
+      grp: grp // varieties brought together share one receipt
     };
     DB.prop.push(j);
+    made.push(j);
     afTrack('propvar', row.variety);
     afTrack('seedcompany', j.src);
     logAudit('Propagation job ' + j.no + ' — ' + c.name + ' — ' + row.variety + ' x' + row.qty);
@@ -231,6 +235,7 @@ function propSave() {
     });
   saveDB();
   rProp();
+  if (made.length && confirm('Saved. Print the receipt for ' + c.name + '?')) propSlip(made[0].id);
 }
 function rPropList() {
   var q = (document.getElementById('pj_q').value || '').toLowerCase(),
@@ -429,38 +434,108 @@ function propDoDel(id) {
   saveDB();
   rProp();
 }
+// Jobs on one receipt: the varieties saved together (same grp), or for older jobs the client's
+// jobs received the same day
+function propReceiptJobs(j) {
+  return DB.prop.filter(function (x) {
+    return j.grp ? x.grp === j.grp : !x.grp && x.custId === j.custId && x.date === j.date;
+  });
+}
 function propSlip(id) {
   var j = DB.prop.find(function (x) {
     return x.id === id;
   });
+  if (!j) return;
+  var js = propReceiptJobs(j);
+  if (!js.length) js = [j];
   var c =
     DB.cust.find(function (x) {
       return x.id === j.custId;
     }) || {};
+  var sum = function (f) {
+    return js.reduce(function (a, x) {
+      return a + num(f(x));
+    }, 0);
+  };
+  var fee = sum(function (x) {
+      return x.total;
+    }),
+    paid = sum(function (x) {
+      return x.paid;
+    }),
+    qty = sum(function (x) {
+      return x.qty;
+    });
+  var nos = js.map(function (x) {
+    return x.no;
+  });
+  var readys = js
+    .map(function (x) {
+      return x.ready;
+    })
+    .filter(Boolean)
+    .sort();
   printHTML(
-    '<h2>Propagation Job — ' +
-      j.no +
+    '<h2>Propagation Receipt — ' +
+      esc(nos.length > 1 ? nos[0] + ' to ' + nos[nos.length - 1] : nos[0]) +
       '</h2>' +
       tbl(
-        ['Field', 'Details'],
+        ['', ''],
         [
           ['Client', esc(c.name || '—')],
           ['Phone', esc(c.phone || '—')],
           ['Location', esc(c.loc || '—')],
-          ['Crop / Variety', esc(j.variety)],
-          ['Seed source', esc(j.src || "Client's own seeds")],
-          ['Seed expiry', j.seedExpiry || '—'],
-          ['Seedlings', num(j.qty).toLocaleString()],
-          ['Fee per seedling', fmtP(j.rate)],
-          ['Total fee', fmt(j.total)],
-          ['Paid', fmt(j.paid)],
-          ['Balance', fmt(num(j.total) - num(j.paid))],
-          ['Date received', j.date],
-          ['Expected ready', j.ready || '—'],
-          ['Status', j.status],
-          ['Notes', esc(j.notes || '—')]
+          ['Date received', esc(j.date || '—')],
+          ['Expected ready', esc(readys.length ? readys[readys.length - 1] : '—')]
         ]
-      )
+      ) +
+      '<h3 style="margin-top:12px">Varieties (' +
+      js.length +
+      ')</h3>' +
+      tbl(
+        [
+          'Job',
+          'Crop / Variety',
+          'Seed source',
+          'Seed expiry',
+          'Seedlings',
+          'Fee each',
+          'Fee',
+          'Paid',
+          'Balance',
+          'Status'
+        ],
+        js
+          .map(function (x) {
+            return [
+              esc(x.no),
+              esc(x.variety),
+              esc(x.src || "Client's own seeds"),
+              esc(x.seedExpiry || '—'),
+              num(x.qty).toLocaleString(),
+              fmtP(x.rate),
+              fmt(x.total),
+              fmt(x.paid),
+              fmt(num(x.total) - num(x.paid)),
+              esc(x.status)
+            ];
+          })
+          .concat([
+            [
+              '<b>Total</b>',
+              '',
+              '',
+              '',
+              '<b>' + qty.toLocaleString() + '</b>',
+              '',
+              '<b>' + fmt(fee) + '</b>',
+              '<b>' + fmt(paid) + '</b>',
+              '<b>' + fmt(fee - paid) + '</b>',
+              ''
+            ]
+          ])
+      ) +
+      (j.notes ? '<p style="margin-top:8px">Notes: ' + esc(j.notes) + '</p>' : '')
   );
 }
 function printProp() {
