@@ -14,14 +14,14 @@ Back to [[Mkulima]]. Who sees each page is in [[Mkulima Roles & Access]].
 - **Inventory**: stock lines (crop plus variety). Every catalogue product has one stock line, and every stock line is in the catalogue; the same product under two spellings is merged.
 - **Catalogue**: every product and variety with its standard price, an optional description and days to be ready, and its stock on hand. Loise can add a **new product with several varieties**, or a **variety** to an existing crop.
 - **Sowing Book**: what was planted, when and by whom, with a calendar of when it will be ready, a **Seeds planted** card (seeds per day and per week, who planted, which crops) and a **blank sowing sheet** to print.
-- **Propagation**: customers who bring their own seeds. A job can hold several varieties; fees, total and balance are worked out as rows are added.
+- **Propagation**: customers who bring their own seeds. A job can hold several varieties; fees, total and balance are worked out as rows are added. One receipt lists all the varieties brought together.
 - **Manure**: goat manure sales.
 - **Customers**: directory, price history, follow-ups, statements.
 - **Accounting**: income, expenses, sales per employee.
 - **Employees**: staff, salaries, loans and payroll.
 - **Attendance**: daily present (time in only), leave (filled in until the back-to-work date) or absent.
 - **Purchasing**: suppliers and restocks.
-- **Reports**: printable reports, including the daily summary.
+- **Reports**: printable reports, including the daily summary. Propagation payments count in the total cash received (daily and monthly).
 - **Settings**: passwords (Loise also sets the Sowing Team's), theme, backups, restore, and Loise's **auto log out** time.
 
 ## SeedPro

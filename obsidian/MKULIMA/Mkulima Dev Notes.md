@@ -19,7 +19,7 @@ Back to [[Mkulima]]. Hosting and sync are in [[Mkulima Architecture & Deployment
 - `tests/products.e2e.js` covers the catalogue, receipts, welcome card and SeedPro.
 - `tests/sales-fixes.e2e.js` covers the propagation totals, receipts without stamp or signature, the Via column and the Already delivered handover.
 - `tests/leave-print.e2e.js` covers leave, time in, the logo on printouts, catalogue detail, bookings cards, the blank sowing sheet, the Sowing Team's Propagation page and the sowing analytics. It serves the app over a local http server, because a `file://` page can't turn the logo into an embedded picture.
-- `tests/offline.e2e.js` reads the cache name from `sw.js`; bump `CACHE` in `sw.js` with every release (now `mk-app-v17`).
+- `tests/offline.e2e.js` reads the cache name from `sw.js`; bump `CACHE` in `sw.js` with every release (now `mk-app-v18`).
 - `tests/products.e2e.js` also checks stock clean-up 2 on data shaped like the live stock.
 
 ## How things work
@@ -39,6 +39,8 @@ Back to [[Mkulima]]. Hosting and sync are in [[Mkulima Architecture & Deployment
 - **Drafts:** any card with `data-draft="1"` is saved as the user types (`formSnap`) and restored after a reload, item rows included.
 - **SeedPro items:** one record per item, sharing a `saleId`. `spProducts()` ranks products by how often they were sold, with their last price.
 - **Stock clean-up 2:** `stockTidy()` in `32-products.js` (once, `DB.meta.prodTidyV2`). `prodMatch()` also ignores spaces. `PROD_ALIAS` holds the names Loise agreed on; `catTidy()` applies them on every device. Merged stock lines re-point order and booking `itemId`s to the line kept. After that, Loise's device merges new duplicates after each sync.
+- **Propagation receipt:** jobs saved together share `grp`; `propReceiptJobs(j)` returns them (older jobs without `grp`: same client and date). `propSlip(id)` prints them all on one receipt.
+- **Propagation in reports:** `propIncome(test)` in `26-reports.js` picks income whose `src` starts with "Propagation ". Used in the daily summary and the monthly sales report.
 - **Auto log out:** `DB.meta.idleMin` (default 20), synced to every device.
 - **Receipt look:** `receiptHTML` has no stamp watermark or signature line. Documents printed through `docPrint` skip the stamp and signature block when the type is Receipt.
 

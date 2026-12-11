@@ -2,12 +2,19 @@
 tags:
   - mkulima
   - changelog
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Mkulima Updates
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
+
+## 2026-12-10: Propagation receipt, propagation in reports (on the working branch, not live yet)
+- **One propagation receipt per visit:** when a client brings several varieties, the receipt lists every variety (job number, seed source, seedlings, fee, paid, balance, status) with totals. Jobs saved before this change are grouped by client and date received.
+- After saving a propagation job the app offers to print its receipt.
+- **Reports:** the daily summary has a **Propagation** line (Cash / M-Pesa / Bank) counted in **Total cash received**. The monthly sales report lists the month's propagation payments and ends with sales + propagation received.
+- Daily summary labels fixed: "Total cash received" and "Credit paid" (they read "Receive paymentd Total").
+- Commit `57566d1` on `claude/gallant-faraday-xztxsm`; waiting for approval to merge into `main`.
 
 ## 2026-12-09: Sales, SeedPro, Sowing, stock clean-up, auto log out (live)
 - **Dashboard is Loise's only.** Sales and the Sowing Team open their own first page instead.

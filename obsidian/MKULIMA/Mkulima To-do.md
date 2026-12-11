@@ -2,7 +2,7 @@
 tags:
   - mkulima
   - todo
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Mkulima To-do
@@ -27,6 +27,7 @@ Back to [[Mkulima]].
 - [x] Deleting a receipt left its payments in income. Fixed 2026-12-08.
 
 ## Check now that it's live
+- [ ] Merge the propagation receipt and reports change (`57566d1`) into `main`, then print a receipt for a client with several varieties.
 - [x] Loise opened the app and the product clean-up ran (audit trail: "Tidied products").
 - [ ] **Loise sets the Sowing Team password** (Settings → Password → Sowing Team). Until then the Sowing Team can't sign in.
 - [ ] Loise opens the app so the stock clean-up runs; check the audit entry "Tidied stock" and the merged quantities.
@@ -36,4 +37,4 @@ Back to [[Mkulima]].
 - [ ] Check the 61 stock lines added from the catalogue. They start at zero, so enter real quantities for products in stock.
 
 ## Obsidian
-- [ ] Cloud sessions can't reach the PC (DESKTOP-PO20DTE): it reports "Obsidian Vault" and "seedpro system" as not available (checked again 2026-12-09). Likely causes: the Claude desktop app needs updating; cloud sessions not allowed to run commands there (Settings → Claude Code → Remote Control); or the vault sits inside a hidden folder. Or run a session on the PC itself, in the vault folder. Until then these notes live in the repo under `obsidian/MKULIMA/` and are copied into the vault by hand.
+- [ ] Cloud sessions can't reach the PC (DESKTOP-PO20DTE): it reports "Obsidian Vault" and "seedpro system" as not available (checked again 2026-12-11). Likely causes: the Claude desktop app needs updating; cloud sessions not allowed to run commands there (Settings → Claude Code → Remote Control); or the vault sits inside a hidden folder. Or run a session on the PC itself, in the vault folder. Until then these notes live in the repo under `obsidian/MKULIMA/` and are copied into the vault by hand.
