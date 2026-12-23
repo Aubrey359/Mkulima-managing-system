@@ -9,7 +9,7 @@ updated: 2026-12-23
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 
-## 2026-12-23: Sowing Book, find and fill in old records (waiting to be merged)
+## 2026-12-23: Sowing Book, find and fill in old records (live)
 - **‹ › day arrows** on the planting date, on **Find what was planted** and in the day pop-ups, plus a **Today** button. The date is also written in words (Tuesday 15 December 2026, 8 days ago), so day and month can't be mixed up.
 - **Forgotten records:** the form shows an "Old record" badge and what is already recorded for that day. After saving, every list moves to that day and month, so the record is on screen.
 - **Find what was planted:** one day at a time, or search every date by crop, person or seed company.
@@ -17,11 +17,11 @@ Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 - **Fixed:** the form stayed filled in after Save, so a second tap saved everything twice (it happened for 15 December). It now empties, and asks before saving an identical record.
 - **Fixed:** a sync moved the page back to the current day and month while someone was looking at an old one.
 - **Fixed:** a zero quantity, an impossible date (year 0026) or a ready date before planting is refused, and nothing is half saved. Deleting a sowing asks first and is in the audit trail.
-- Branch `feat/sowing-days`. Test: `tests/sowing-days.e2e.js`.
+- Merged into `main` (commit `660544d`, pull request 3). Test: `tests/sowing-days.e2e.js`.
 
-## 2026-12-23: Full browser storage (waiting to be merged, pull request 2)
+## 2026-12-23: Full browser storage (live)
 - One computer had an empty menu and sales stopped being saved after 17 December, because the browser's storage was full of daily copies. The copies are gone, a full browser no longer stops the app, and a stuck browser repairs itself before it uploads.
-- Branch `fix/browser-storage-full`. Test: `tests/storage-full.e2e.js`.
+- Merged into `main` (commit `fe15e8e`, pull request 2). Test: `tests/storage-full.e2e.js`.
 
 ## 2026-12-10: Propagation receipt, propagation in reports (live)
 - **One propagation receipt per visit:** when a client brings several varieties, the receipt lists every variety (job number, seed source, seedlings, fee, paid, balance, status) with totals. Jobs saved before this change are grouped by client and date received.
