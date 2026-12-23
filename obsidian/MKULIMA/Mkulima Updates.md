@@ -9,6 +9,12 @@ updated: 2026-12-23
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 
+## 2026-12-23 — Sales counts, full crop list, crop search (pull request 6)
+- The Sales sign-in sees how many orders there are, not the totals: list, day buttons and print-out. Each receipt still shows its own amounts.
+- Sowing Book: the month lists every crop (it stopped at 8). Spellings that differ only in capitals count as one crop.
+- Sowing Book: **Search** lists everything sown before, in stock or in the catalogue, and fills in the unit, seeds per tray, seed company and ready date. The quantity is always typed.
+- Fixed: the sale form moved the cursor to the address 50 ms after choosing a handover, which could swallow a price typed very fast.
+
 ## 2026-12-23: Management and Inventory sign-ins (waiting for approval)
 - Five sign-ins: Loise, **Management**, Sales, **Inventory**, Sowing Team. See [[Mkulima Roles & Access]].
 - **Restore** shows how many sales, customers and bookings there are now and in the backup, downloads a copy of the current data first, and never touches Loise's expenses unless she restores her own backup.
