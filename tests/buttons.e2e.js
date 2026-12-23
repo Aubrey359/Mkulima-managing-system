@@ -183,7 +183,10 @@ async function run(ROLE) {
 }
 (async () => {
   let bad = 0;
-  for (const r of process.argv[2] ? [process.argv[2]] : ['loise', 'sales', 'sowing']) bad += await run(r);
+  for (const r of process.argv[2]
+    ? [process.argv[2]]
+    : ['loise', 'management', 'sales', 'inventory', 'sowing'])
+    bad += await run(r);
   console.log(bad ? 'FAIL' : 'ALL OK');
   process.exit(bad ? 1 : 0);
 })();

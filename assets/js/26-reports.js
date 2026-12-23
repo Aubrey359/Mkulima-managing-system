@@ -269,11 +269,17 @@ function genRep(type) {
         return a + num(e.amount);
       }, 0);
     body =
-      tbl([t('date'), 'Category', t('notes'), t('amount')], rows) + '<h3 class="right">' + fmt(tot) + '</h3>';
+      '<h3>By category</h3>' +
+      tbl(['Category', t('amount')], expByCat(m)) +
+      '<h3>Every entry</h3>' +
+      tbl([t('date'), 'Category', t('notes'), t('amount')], rows) +
+      '<h3 class="right">' +
+      fmt(tot) +
+      '</h3>';
   } else if (type === 'att') {
     title = t('att') + ' — ' + m;
     body = tbl(
-      [t('date'), t('employee'), t('status'), 'Time in / back on'],
+      [t('date'), t('employee'), t('status'), 'Time in and out / back on'],
       DB.att
         .filter(function (a) {
           return monthOf(a.date) === m;
@@ -318,15 +324,7 @@ function genRep(type) {
           return monthOf(b.date) === m;
         })
         .map(function (b) {
-          return [
-            b.date,
-            esc(b.cname),
-            esc(b.variety),
-            b.qty,
-            fmt(b.deposit),
-            fmt(b.qty * b.price - b.deposit),
-            b.status
-          ];
+          return [b.date, esc(b.cname), esc(b.variety), b.qty, fmt(b.deposit), fmt(bookBal(b)), b.status];
         })
     );
   } else if (type === 'price') {

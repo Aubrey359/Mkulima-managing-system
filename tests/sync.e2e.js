@@ -479,7 +479,9 @@ async function handle(route, dev) {
   await A.waitForTimeout(200);
   assert.deepEqual(await q(A, () => [...document.querySelectorAll('#cp_r option')].map((o) => o.value)), [
     'loise',
+    'management',
     'sales',
+    'inventory',
     'sowing'
   ]);
   await A.selectOption('#cp_r', 'sales');
@@ -497,7 +499,8 @@ async function handle(route, dev) {
   assert(!(await vis(A, 'pwNewBox')));
   // reload keeps session
   await A.reload();
-  await A.waitForTimeout(600);
+  // a busy machine can take longer than a fixed pause, so wait for the app itself
+  for (let i = 0; i < 100 && !(await vis(A, 'app')); i++) await A.waitForTimeout(100);
   assert(await vis(A, 'app'), 'session survives reload');
 
   // 9. role switch on one device clears the previous role's copy

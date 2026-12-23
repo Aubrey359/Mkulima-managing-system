@@ -309,7 +309,7 @@ function stockTidy() {
 // Runs after each sync. The catalogue check is cheap and always safe; the one-off merge of stock
 // and sales names runs once, on Loise's device, after she has the full data.
 function productsTidy() {
-  if (!DB || role() === 'sowing') return 0;
+  if (!DB || role() === 'sowing' || role() === 'inventory') return 0;
   var n = catTidy();
   if (isLoise() && !DB.meta.prodTidyV1) {
     var a = invTidy(),

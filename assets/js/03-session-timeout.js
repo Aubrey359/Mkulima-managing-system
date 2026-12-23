@@ -59,7 +59,7 @@ function idleCard() {
   );
 }
 function idleSave() {
-  if (!isLoise()) return;
+  if (!isBoss()) return;
   var m = num(document.getElementById('idle_sel').value);
   if (!(m > 0)) return;
   DB.meta.idleMin = m;

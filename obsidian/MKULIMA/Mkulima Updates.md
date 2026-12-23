@@ -9,7 +9,29 @@ updated: 2026-12-23
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 
-## 2026-12-23: Sowing Book, find and fill in old records (waiting to be merged)
+## 2026-12-23 — Sales counts, full crop list, crop search (pull request 6)
+- The Sales sign-in sees how many orders there are, not the totals: list, day buttons and print-out. Each receipt still shows its own amounts.
+- Sowing Book: the month lists every crop (it stopped at 8). Spellings that differ only in capitals count as one crop.
+- Sowing Book: **Search** lists everything sown before, in stock or in the catalogue, and fills in the unit, seeds per tray, seed company and ready date. The quantity is always typed.
+- Fixed: the sale form moved the cursor to the address 50 ms after choosing a handover, which could swallow a price typed very fast.
+
+## 2026-12-23: Management and Inventory sign-ins (waiting for approval)
+- Five sign-ins: Loise, **Management**, Sales, **Inventory**, Sowing Team. See [[Mkulima Roles & Access]].
+- **Restore** shows how many sales, customers and bookings there are now and in the backup, downloads a copy of the current data first, and never touches Loise's expenses unless she restores her own backup.
+- **Fixed: Settings → Reset deleted every record for everyone.** It now clears only that device and downloads the data again.
+- Deleting a stock line asks first and is in the audit trail.
+- Database migration `management_inventory_roles`. Tests: `tests/roles.e2e.js`, `tests/roles.sql`.
+- Data: 12 of Martin Njoroge's 13 repeated KES 600 deposits (18 December) were removed.
+
+## 2026-12-23: Booking balances, sales by day, weekly expenses (waiting to be merged)
+- **Bookings:** Delivered or Picked with a balance asks **what the customer paid** and records it in Income. Anything left stays owed (**Receive balance**, and a **Balance not paid** filter). Stock can't go out twice, and a handover can be undone.
+- **Deleting a booking** asks whether its money should leave Income. Before, the deposit always stayed, which is how Martin Njoroge's repeats were left behind.
+- **Order book:** Today / Yesterday / This week / This month / All dates, ‹ › arrows, and a strip of days with sales to tap. Shows paid and owed totals.
+- **Attendance:** time in starts at 08:00 and sign out at 16:00.
+- **Weekly expenses** (Accounting, Loise only): one sheet per week with 16 categories; any week can be corrected later. Expenses by category on the page and in the report.
+- Branch `feat/bookings-balance-expenses`. Test: `tests/money.e2e.js`.
+
+## 2026-12-23: Sowing Book, find and fill in old records (live)
 - **‹ › day arrows** on the planting date, on **Find what was planted** and in the day pop-ups, plus a **Today** button. The date is also written in words (Tuesday 15 December 2026, 8 days ago), so day and month can't be mixed up.
 - **Forgotten records:** the form shows an "Old record" badge and what is already recorded for that day. After saving, every list moves to that day and month, so the record is on screen.
 - **Find what was planted:** one day at a time, or search every date by crop, person or seed company.
@@ -17,11 +39,11 @@ Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 - **Fixed:** the form stayed filled in after Save, so a second tap saved everything twice (it happened for 15 December). It now empties, and asks before saving an identical record.
 - **Fixed:** a sync moved the page back to the current day and month while someone was looking at an old one.
 - **Fixed:** a zero quantity, an impossible date (year 0026) or a ready date before planting is refused, and nothing is half saved. Deleting a sowing asks first and is in the audit trail.
-- Branch `feat/sowing-days`. Test: `tests/sowing-days.e2e.js`.
+- Merged into `main` (commit `660544d`, pull request 3). Test: `tests/sowing-days.e2e.js`.
 
-## 2026-12-23: Full browser storage (waiting to be merged, pull request 2)
+## 2026-12-23: Full browser storage (live)
 - One computer had an empty menu and sales stopped being saved after 17 December, because the browser's storage was full of daily copies. The copies are gone, a full browser no longer stops the app, and a stuck browser repairs itself before it uploads.
-- Branch `fix/browser-storage-full`. Test: `tests/storage-full.e2e.js`.
+- Merged into `main` (commit `fe15e8e`, pull request 2). Test: `tests/storage-full.e2e.js`.
 
 ## 2026-12-10: Propagation receipt, propagation in reports (live)
 - **One propagation receipt per visit:** when a client brings several varieties, the receipt lists every variety (job number, seed source, seedlings, fee, paid, balance, status) with totals. Jobs saved before this change are grouped by client and date received.

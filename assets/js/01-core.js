@@ -219,10 +219,20 @@ var ROLES = {
       'set'
     ]
   },
+  management: {
+    label: 'Management',
+    desc: 'Everything except expenses, employees, purchasing and passwords',
+    nav: ['dash', 'sales', 'book', 'inv', 'cat', 'sow', 'prop', 'man', 'crm', 'att', 'seedpro', 'rep', 'set']
+  },
   sales: {
-    label: 'Sales — Managers',
-    desc: 'Sales, customers, attendance, stock & reports (no employee management)',
-    nav: ['sales', 'book', 'inv', 'cat', 'sow', 'prop', 'man', 'crm', 'att', 'seedpro', 'rep']
+    label: 'Sales',
+    desc: 'Sales, bookings, customers, catalogue and manure',
+    nav: ['sales', 'book', 'crm', 'cat', 'man']
+  },
+  inventory: {
+    label: 'Inventory',
+    desc: 'Stock, Sowing Book, and what is booked (view only)',
+    nav: ['inv', 'book', 'sow', 'cat']
   },
   sowing: {
     label: 'Sowing Team',
@@ -584,6 +594,13 @@ function role() {
 }
 function isLoise() {
   return role() === 'loise';
+}
+// Loise and Management: edit and delete receipts, Settings, the full dashboard (without expenses)
+function isBoss() {
+  return isLoise() || role() === 'management';
+}
+function hasPage(id) {
+  return !!session && ROLES[session.role].nav.indexOf(id) >= 0;
 }
 function empName(id) {
   if (id === 'loise') return 'Loise';

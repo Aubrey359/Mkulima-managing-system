@@ -117,6 +117,10 @@ function getReminders() {
       'sow'
     );
   });
+  // Only what this person can open
+  R = R.filter(function (x) {
+    return hasPage(x.go);
+  });
   R.sort(function (a, b) {
     return a.n - b.n;
   });
@@ -191,7 +195,7 @@ function showReminders() {
     t('close') +
     '</button></div>' +
     '<p style="font-size:11.5px;color:var(--muted);margin-top:8px">Alerts pop up while the app is open in your browser. ' +
-    (isLoise() ? 'Change how many days ahead in Settings.' : '') +
+    (isBoss() ? 'Change how many days ahead in Settings.' : '') +
     '</p>';
   openModal(h);
 }

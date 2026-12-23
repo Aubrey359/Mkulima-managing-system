@@ -74,8 +74,8 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   const { data: userData } = await admin.auth.getUser(jwt);
   const role = userData?.user?.app_metadata?.role;
-  if (role !== 'loise' && role !== 'sales')
-    return json(403, { error: 'Only Loise and Sales can take M-Pesa payments' });
+  if (role !== 'loise' && role !== 'management' && role !== 'sales')
+    return json(403, { error: 'Only Loise, Management and Sales can take M-Pesa payments' });
 
   let body: Record<string, unknown>;
   try {

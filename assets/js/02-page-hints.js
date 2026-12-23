@@ -5,7 +5,7 @@ var HINTS = {
   dash: 'Money in vs out this month, your team\u2019s sales performance, credit customers owe, and pending bookings \u2014 all at a glance.',
   sales:
     'Record direct (walk-in) sales here \u2014 add a new customer on the spot, apply discounts or VAT, and the receipt prints automatically. Use the Order Book tab to search orders, settle credit payments, print receipts again, and flag orders that need follow-up when a worker is away.',
-  book: 'Customers who reserve seedlings and pick up later. Track deposits and balances, mark them Ready, then Picked when they collect.',
+  book: 'Customers who reserve seedlings and pick up later. Track deposits and balances, mark them Ready, then Picked when they collect. If a balance is owed, you are asked what the customer paid.',
   inv: 'Everything you have in stock. Add new items and use + In / \u2212 Out to adjust quantities after stock takes or losses.',
   sow: 'Record what was planted, when, and how much. Use the ‹ › arrows to move a day at a time and fill in records that were forgotten. The calendar shows when each variety will be ready and which customers are coming to pick up.',
   crm: 'Your customer directory: contacts, what they grow, their personal price history, follow-up tasks, and printable statements of what they owe.',

@@ -43,6 +43,7 @@ function attExport() {
         Employee: empName(a.empId),
         Status: a.status,
         'Time in': /^\d\d:\d\d$/.test(a.in) ? a.in : '',
+        'Sign out': /^\d\d:\d\d$/.test(a.out) ? a.out : '',
         'Back on': a.back || ''
       };
     })
@@ -97,7 +98,10 @@ function rAttToday() {
 }
 // What to show next to the status: the time in, or when someone on leave is back
 function attInfo(a) {
-  if (a.status === 'Present') return /^\d\d:\d\d$/.test(a.in) ? 'in ' + a.in : '';
+  if (a.status === 'Present')
+    return [/^\d\d:\d\d$/.test(a.in) ? 'in ' + a.in : '', /^\d\d:\d\d$/.test(a.out) ? 'out ' + a.out : '']
+      .filter(Boolean)
+      .join(' · ');
   if (a.status === 'Leave' && a.back) return 'back on ' + a.back;
   return '';
 }
@@ -134,7 +138,8 @@ function attForm(eid, st, recId) {
       return a.empId === eid && a.date === d;
     });
   var status = st || (cur ? cur.status : 'Present');
-  var tin = cur && /^\d\d:\d\d$/.test(cur.in) ? cur.in : '07:00';
+  var tin = cur && /^\d\d:\d\d$/.test(cur.in) ? cur.in : '08:00',
+    tout = cur && /^\d\d:\d\d$/.test(cur.out) ? cur.out : '16:00';
   var back = cur && cur.back ? cur.back : attNextDay(d, 7);
   openModal(
     '<h3><svg class="ic"><use href="#i-clock"/></svg> ' +
@@ -154,6 +159,8 @@ function attForm(eid, st, recId) {
       '</select></div></div>' +
       '<div class="frow" id="at_times"><div><label>Time in</label><input type="time" id="at_in" value="' +
       tin +
+      '"></div><div><label>Sign out</label><input type="time" id="at_out" value="' +
+      tout +
       '"></div></div>' +
       '<div id="at_leave"><div class="frow"><div><label>Back to work on</label><input type="date" id="at_back" value="' +
       back +
@@ -183,7 +190,12 @@ function attSave(eid, oldId) {
   }
   var st = document.getElementById('at_status').value,
     pr = st === 'Present';
-  var tin = pr ? document.getElementById('at_in').value || '—' : '—';
+  var tin = pr ? document.getElementById('at_in').value || '—' : '—',
+    tout = pr ? document.getElementById('at_out').value || '—' : '—';
+  if (pr && tin !== '—' && tout !== '—' && tout <= tin) {
+    alert('Sign out (' + tout + ') must be after time in (' + tin + ').');
+    return;
+  }
   var old = oldId
     ? DB.att.find(function (a) {
         return a.id === oldId;
@@ -237,7 +249,7 @@ function attSave(eid, oldId) {
     DB.att = DB.att.filter(function (a) {
       return a.id !== oldId && !(a.empId === eid && a.date === d);
     });
-    DB.att.push({ id: uid(), empId: eid, date: d, status: st, in: tin, out: '—' });
+    DB.att.push({ id: uid(), empId: eid, date: d, status: st, in: tin, out: tout });
     logAudit(
       'Attendance ' +
         (oldId ? 'edited' : 'marked') +
@@ -247,7 +259,7 @@ function attSave(eid, oldId) {
         d +
         ' — ' +
         st +
-        (pr ? ' in ' + tin : '')
+        (pr ? ' in ' + tin + ' out ' + tout : '')
     );
   }
   saveDB();
@@ -294,7 +306,7 @@ function rAttHist() {
     return (!eid || a.empId === eid) && monthOf(a.date) === m && a.status === 'Leave';
   }).length;
   document.getElementById('a_hist').innerHTML =
-    tbl([t('date'), t('employee'), t('status'), 'Time in / back on', ''], rows) +
+    tbl([t('date'), t('employee'), t('status'), 'Time in and out / back on', ''], rows) +
     '<p class="mt"><span class="badge g">' +
     p +
     ' ' +
@@ -338,6 +350,6 @@ function printAtt() {
       ' — ' +
       m +
       '</h2>' +
-      tbl([t('date'), t('employee'), t('status'), 'Time in / back on'], rows)
+      tbl([t('date'), t('employee'), t('status'), 'Time in and out / back on'], rows)
   );
 }

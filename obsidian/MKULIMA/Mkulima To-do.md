@@ -10,15 +10,18 @@ updated: 2026-12-23
 Back to [[Mkulima]].
 
 ## Now (23 December)
-- [ ] Merge **pull request 2** (full browser storage) first, then the **Sowing Book** pull request.
-- [ ] Open the app on the stuck computer about 5 minutes after merging. Don't clear its browser data.
+- [x] Merged the full browser storage fix and the Sowing Book changes (23 December).
+- [ ] Open the app on the stuck computer. Don't clear its browser data.
 - [ ] Re-enter any **sales since 17 December** that are missing.
 - [ ] Replace the Supabase token in GitHub (`SUPABASE_ACCESS_TOKEN`). The "Keep Supabase awake" job fails with error 401.
 
 ## Data
-- [ ] **15 December sowings are saved twice** (Kilimo 18,000, Pretoria 9,000, Faida 3,000, Sweet Georgia 1,800). Delete one of each if they were planted once.
+- [ ] After the new sign-ins go live, Loise sets the **Management** and **Inventory** passwords.
+- [ ] Four delivered bookings still show a balance: Cynthia Chepkorir 8,800, Grace (Ruiru Bypass) 3,000, Eston Muya 1,300, Isaac Kamau 1,000. If they paid, use **Receive balance**.
+- [x] 15 December sowings: both copies are real and stay (decided 23 December).
 - [ ] Finish filling in forgotten sowings. The team had reached 17 December when this was written (23 December).
-- [ ] Martin Njoroge's KES 600 deposit is in income 13 times (18 December). Shadrack Waithaka is a customer 11 times.
+- [x] Martin Njoroge's 12 repeated deposits removed.
+- [ ] Shadrack Waithaka is a customer 11 times.
 - [ ] **Merge duplicate customers.** About 80 customers have two records (one restored, one re-entered after 4 December), with their orders split between them.
 - [ ] **Records from before 30 November** are still missing. They could come from an older backup or a device's saved copy.
 - [x] Same product decided (2026-12-09): Spinach → Fordhook Giant, Onions → Giant leeks; rosemary joins Herbs and spices — Rosemary. Mint tropical and Gloria star / Gloria F1 stay separate.
@@ -29,9 +32,9 @@ Back to [[Mkulima]].
 
 ## Bugs
 - [ ] Local data grows with every sale. Move it from localStorage to IndexedDB in the coming months, before it nears the 5 MB limit.
-- [ ] **Booking deposits are always recorded as Cash**, even when paid by M-Pesa (`assets/js/17-bookings.js`).
+- [x] Booking deposits were always recorded as Cash. Fixed 2026-12-23 (waiting to be merged).
 - [ ] **Part-paid sales are labelled "Credit"** for money actually received in Cash or M-Pesa (`assets/js/15-sales.js`).
-- [ ] **Picking up a booking doesn't record the balance** the customer still owes.
+- [x] Picking up a booking didn't record the balance. Fixed 2026-12-23 (waiting to be merged).
 - [x] `tests/offline.e2e.js` failed because it looked for an old cache name. Fixed 2026-12-09.
 - [x] The restore check in `tests/forms.e2e.js` failed now and then because it read the page before the reload finished. Restore itself works. Fixed 2026-12-08.
 - [x] Deleting a receipt left its payments in income. Fixed 2026-12-08.

@@ -1,5 +1,68 @@
 /* ================= BOOKINGS ================= */
+// Inventory sees what has to be ready and when, without prices or payments, and changes nothing
+function rBookView() {
+  document.getElementById('content').innerHTML =
+    '<div class="card"><h3><svg class="ic"><use href="#i-calendar"/></svg> ' +
+    sowL('Bookings to prepare', 'Oda za kuandaa') +
+    '</h3><input type="search" id="bk_q" placeholder="' +
+    t('search') +
+    ' — ' +
+    t('customer') +
+    ', variety" oninput="applyBookFilters()"><div id="book_tbl" class="mt"></div></div>';
+  if (GS.bq) {
+    document.getElementById('bk_q').value = GS.bq;
+    GS.bq = '';
+  }
+  rBookList();
+}
+function rBookViewList() {
+  var q = (document.getElementById('bk_q').value || '').toLowerCase();
+  var list = DB.bookings
+    .filter(function (b) {
+      return b.status !== 'Picked' && (!q || (b.cname + ' ' + b.variety).toLowerCase().indexOf(q) >= 0);
+    })
+    .sort(function (a, b) {
+      return String(a.ready || '9').localeCompare(String(b.ready || '9'));
+    });
+  document.getElementById('book_tbl').innerHTML = list.length
+    ? '<div class="bkList">' +
+      list
+        .map(function (b) {
+          return (
+            '<div class="bkCard"><div class="bkHead"><b class="bkCust">' +
+            esc(b.cname || '—') +
+            '</b>' +
+            bookBadge(b) +
+            '</div><div class="bkItems">' +
+            bookItems(b)
+              .map(function (x) {
+                return (
+                  '<div class="bkItem"><span class="bkName">' +
+                  esc(x.name || '—') +
+                  '</span><b class="bkAmt">' +
+                  num(x.qty).toLocaleString('en-KE') +
+                  '</b></div>'
+                );
+              })
+              .join('') +
+            '</div><div class="bkMeta"><span><svg class="ic"><use href="#i-clock"/></svg> ' +
+            (b.ready
+              ? sowDayName(b.ready) + ' · ' + (sowDateOk(b.ready) ? sowAgo(b.ready) : '')
+              : 'No date') +
+            '</span><span>' +
+            (b.type === 'Delivery' ? 'Delivery' + (b.addr ? ' — ' + esc(b.addr) : '') : 'Pick-up') +
+            '</span></div></div>'
+          );
+        })
+        .join('') +
+      '</div>'
+    : '<p class="muted">' + t('nothing') + '</p>';
+}
 function rBook() {
+  if (role() === 'inventory') {
+    rBookView();
+    return;
+  }
   var h =
     hint('book') +
     '<div class="card" data-draft="1"><h3>' +
@@ -35,7 +98,11 @@ function rBook() {
     t('amount') +
     '</th><th></th></tr><tbody id="b_items"></tbody></table></div>' +
     '<div class="mt"><button type="button" class="btn gray sm" onclick="bAddItemRow()">+ Product</button></div>' +
-    '<div class="frow mt"><div><label>Deposit</label><input type="number" id="b_dep" value="0" oninput="bCalc()"></div><div><label>' +
+    '<div class="frow mt"><div><label>Deposit</label><input type="number" id="b_dep" value="0" oninput="bCalc()"></div><div><label>Deposit paid by</label><select id="b_depm" onchange="document.getElementById(\'b_mw\').style.display=this.value===\'M-Pesa\'?\'\':\'none\'"><option>' +
+    t('cash') +
+    '</option><option>M-Pesa</option><option>' +
+    t('bank') +
+    '</option></select></div><div id="b_mw" style="display:none"><label>M-Pesa code</label><input id="b_mref" class="upcase" placeholder="e.g. SJK4ABC123"></div><div><label>' +
     t('amount') +
     '</label><input id="b_total" readonly value="0"></div><div><label>' +
     t('balance') +
@@ -82,7 +149,7 @@ function rBook() {
     t('ready') +
     '</option><option>' +
     t('picked') +
-    '</option></select>' +
+    '</option><option value="owe">Balance not paid</option></select>' +
     '<button class="btn sm" onclick="printBook()"><svg class="ic"><use href="#i-printer"/></svg> ' +
     t('print') +
     '</button><button class="btn blue sm" onclick="exportRows(\'Bookings\',bookExportRows())">' +
@@ -111,11 +178,21 @@ function bookExportRows() {
       Qty: b.qty,
       Total: bookTotal(b),
       Deposit: b.deposit,
-      Balance: bookTotal(b) - num(b.deposit),
+      PaidLater: bookPaid(b) - num(b.deposit),
+      Balance: bookBal(b),
       Status: b.status,
       PickUp: b.ready
     };
   });
+}
+// Money received for a booking: the deposit plus anything paid afterwards
+function bookPaid(b) {
+  return (b.payments || []).reduce(function (a, p) {
+    return a + num(p.amount);
+  }, num(b.deposit));
+}
+function bookBal(b) {
+  return Math.round((bookTotal(b) - bookPaid(b)) * 100) / 100;
 }
 function saveBook() {
   var items = [],
@@ -159,10 +236,45 @@ function saveBook() {
     typed = (document.getElementById('b_custq').value || '').trim(),
     cname = cid ? custName(cid) : typed || prompt(t('customer') + ':', 'Walk-in');
   if (!cname) return;
-  var dep = num(document.getElementById('b_dep').value);
+  var dep = num(document.getElementById('b_dep').value),
+    bdate = document.getElementById('b_date').value,
+    ready = document.getElementById('b_ready').value,
+    depm = document.getElementById('b_depm').value,
+    mref = dep > 0 && depm === 'M-Pesa' ? document.getElementById('b_mref').value.trim().toUpperCase() : '';
+  if (!sowDateOk(bdate) || (ready && !sowDateOk(ready))) {
+    alert('Check the dates — one of them does not look like a real date.');
+    return;
+  }
+  if (
+    ready &&
+    ready < bdate &&
+    !confirm(
+      'Pick-up on ' +
+        sowDayName(ready) +
+        ' is before the booking date, ' +
+        sowDayName(bdate) +
+        '. The day and month may be swapped. Save anyway?'
+    )
+  )
+    return;
+  if (mref && !mpesaCodeOk(mref)) {
+    alert('That M-Pesa code does not look right (e.g. SJK4ABC123)');
+    return;
+  }
+  // The same booking again is nearly always a second tap on Save
+  var twin = DB.bookings.some(function (x) {
+    return (
+      x.cname === cname &&
+      x.date === bdate &&
+      num(x.qty) === qty &&
+      bookTotal(x) === total &&
+      num(x.deposit) === dep
+    );
+  });
+  if (twin && !confirm('An identical booking for ' + cname + ' is already saved. Save another one?')) return;
   var b = {
     id: uid(),
-    date: document.getElementById('b_date').value,
+    date: bdate,
     custId: cid,
     cname: cname,
     items: items,
@@ -175,7 +287,7 @@ function saveBook() {
     price: qty ? Math.round((total / qty) * 100) / 100 : 0,
     total: total,
     deposit: dep,
-    ready: document.getElementById('b_ready').value,
+    ready: ready,
     type: document.getElementById('b_type').value,
     addr: document.getElementById('b_addr').value,
     comm: document.getElementById('b_comm').value,
@@ -194,11 +306,16 @@ function saveBook() {
       date: b.date,
       src: t('book') + ' deposit — ' + cname,
       amount: dep,
-      method: t('cash')
+      method: depm,
+      mpesa: mref || null,
+      bookingId: b.id
     });
   }
+  logAudit('Booking — ' + cname + ' — ' + fmt(total) + (dep > 0 ? ', deposit ' + fmt(dep) : ''));
   saveDB();
-  applyBookFilters();
+  alert('✓ ' + t('saved') + ' — booking for ' + cname);
+  // Draw an empty form, so a second tap cannot record the booking twice
+  rBook();
 }
 /* ---------- Customer picking: type-ahead, auto-fill and quick add ---------- */
 function bCustTypeAhead() {
@@ -396,6 +513,10 @@ function applyBookFilters() {
   rBookList();
 }
 function rBookList() {
+  if (role() === 'inventory') {
+    rBookViewList();
+    return;
+  }
   var q = (document.getElementById('bk_q').value || '').toLowerCase(),
     st = document.getElementById('bk_st').value;
   var list = DB.bookings
@@ -406,6 +527,7 @@ function rBookList() {
       if (st === t('pending') && b.status !== 'Pending') return false;
       if (st === t('ready') && b.status !== 'Ready') return false;
       if (st === t('picked') && b.status !== 'Picked') return false;
+      if (st === 'owe' && bookBal(b) <= 0) return false;
       return true;
     });
   var pages = Math.max(1, Math.ceil(list.length / BK_PAGE_SIZE));
@@ -417,7 +539,8 @@ function rBookList() {
   // short labelled boxes. Cards wrap to the screen, so nothing scrolls sideways on a phone.
   var cards = pageList.map(function (b) {
     var total = bookTotal(b),
-      bal = total - num(b.deposit);
+      later = bookPaid(b) - num(b.deposit),
+      bal = bookBal(b);
     var items = bookItems(b)
       .map(function (x) {
         return (
@@ -462,21 +585,31 @@ function rBookList() {
       fmt(total) +
       '</b></div><div><span>Deposit</span><b>' +
       fmt(b.deposit) +
-      '</b></div><div><span>' +
+      '</b></div>' +
+      (later > 0 ? '<div><span>Paid later</span><b>' + fmt(later) + '</b></div>' : '') +
+      '<div><span>' +
       t('balance') +
       '</span><b' +
       (bal > 0 ? ' class="low">' + fmt(bal) : ' class="ok">Paid') +
       '</b></div></div><div class="bkMeta">' +
       meta.join('') +
-      '</div><div class="bkActs"><button class="btn sm" onclick="bookSet(\'' +
+      '</div><div class="bkActs"><button class="btn gray sm" onclick="bookSet(\'' +
       b.id +
       "','Ready')\">" +
-      t('ready') +
-      '</button> <button class="btn gray sm" onclick="bookSet(\'' +
-      b.id +
-      "','Picked')\">" +
-      (b.type === 'Delivery' ? '<svg class="ic"><use href="#i-truck"/></svg> Delivered' : t('picked')) +
+      (b.status === 'Picked' ? 'Undo ' + (b.type === 'Delivery' ? 'delivered' : t('picked')) : t('ready')) +
       '</button> ' +
+      (b.status !== 'Picked'
+        ? '<button class="btn sm" onclick="bookSet(\'' +
+          b.id +
+          "','Picked')\">" +
+          (b.type === 'Delivery' ? '<svg class="ic"><use href="#i-truck"/></svg> Delivered' : t('picked')) +
+          '</button> '
+        : '') +
+      (bal > 0
+        ? '<button class="btn amber sm" onclick="bookPayForm(\'' +
+          b.id +
+          '\')"><svg class="ic"><use href="#i-cash"/></svg> Receive balance</button> '
+        : '') +
       (b.status !== 'Picked'
         ? '<button class="btn amber sm" onclick="reschedModal(\'book\',\'' +
           b.id +
@@ -503,52 +636,225 @@ function rBookList() {
     (BK_PAGE >= pages ? 'disabled' : '') +
     '>Next ›</button></span></div>';
 }
-function bookDel(id) {
-  uiConfirm('Delete this booking?', "bookDelDo('" + id + "')");
+// Income recorded for a booking. Older records have no booking id, so they are matched by
+// customer, date and amount.
+function bookIncome(b) {
+  var own = DB.income.filter(function (i) {
+    return i.bookingId === b.id;
+  });
+  if (own.length || !num(b.deposit)) return own;
+  return DB.income
+    .filter(function (i) {
+      return (
+        !i.bookingId &&
+        i.date === b.date &&
+        num(i.amount) === num(b.deposit) &&
+        String(i.src).slice(-(' deposit — ' + b.cname).length) === ' deposit — ' + b.cname
+      );
+    })
+    .slice(0, 1);
 }
-function bookDelDo(id) {
+function bookDel(id) {
   var b = DB.bookings.find(function (x) {
     return x.id === id;
+  });
+  if (!b) return;
+  var sum = bookIncome(b).reduce(function (a, i) {
+    return a + num(i.amount);
+  }, 0);
+  if (!sum) {
+    uiConfirm('Delete this booking?', "bookDelDo('" + id + "')");
+    return;
+  }
+  openModal(
+    '<h3>Delete the booking for ' +
+      esc(b.cname) +
+      '?</h3><p style="margin:10px 0"><b>' +
+      fmt(sum) +
+      '</b> was recorded in Income for it. What should happen to that money?</p><div class="rowflex mt" style="flex-wrap:wrap"><button class="btn red" onclick="closeModal();bookDelDo(\'' +
+      id +
+      '\',true)">Remove it (mistake or refunded)</button><button class="btn amber" onclick="closeModal();bookDelDo(\'' +
+      id +
+      '\')">Keep it in Income</button><button class="btn gray" onclick="closeModal()">Cancel</button></div>'
+  );
+}
+function bookDelDo(id, money) {
+  var b = DB.bookings.find(function (x) {
+    return x.id === id;
+  });
+  if (!b) return;
+  var gone = money ? bookIncome(b) : [];
+  DB.income = DB.income.filter(function (i) {
+    return gone.indexOf(i) < 0;
   });
   DB.bookings = DB.bookings.filter(function (x) {
     return x.id !== id;
   });
-  if (b) logAudit('Booking deleted: ' + b.cname + ' (' + (b.date || '') + ')');
+  logAudit(
+    'Booking deleted: ' +
+      b.cname +
+      ' (' +
+      (b.date || '') +
+      ')' +
+      (gone.length
+        ? ' — removed ' +
+          fmt(
+            gone.reduce(function (a, i) {
+              return a + num(i.amount);
+            }, 0)
+          ) +
+          ' from income'
+        : '')
+  );
   saveDB();
   rBookList();
+}
+function bookStockItem(x) {
+  return x.itemId
+    ? DB.inv.find(function (i) {
+        return i.id === x.itemId;
+      })
+    : invByName(x.name);
 }
 function bookSet(id, st) {
   var b = DB.bookings.find(function (x) {
     return x.id === id;
   });
-  if (!b) return;
+  if (!b || b.status === st) return;
   if (st === 'Picked') {
     var short = null;
     bookItems(b).forEach(function (x) {
-      var it = x.itemId
-        ? DB.inv.find(function (i) {
-            return i.id === x.itemId;
-          })
-        : invByName(x.name);
+      var it = bookStockItem(x);
       if (it && num(it.qty) < num(x.qty) && !short) short = it;
     });
     if (short) {
       alert('Not enough stock of ' + invLabel(short) + ' (have ' + short.qty + ' ' + short.unit + ')');
       return;
     }
+    // Money still owed: ask what the customer paid before handing over
+    if (bookBal(b) > 0) bookPayForm(id, true);
+    else bookOut(b);
+    return;
+  }
+  if (b.status === 'Picked') {
+    if (
+      !confirm('Undo the handover for ' + b.cname + '? The items go back into stock. Payments stay recorded.')
+    )
+      return;
     bookItems(b).forEach(function (x) {
-      var it = x.itemId
-        ? DB.inv.find(function (i) {
-            return i.id === x.itemId;
-          })
-        : invByName(x.name);
-      if (it) it.qty = num(it.qty) - num(x.qty);
+      var it = bookStockItem(x);
+      if (it) it.qty = num(it.qty) + num(x.qty);
     });
-    logAudit('Stock out for booking — ' + b.cname);
+    logAudit('Handover undone, stock back — ' + b.cname);
   }
   b.status = st;
   saveDB();
   rBookList();
+}
+// Handed over: take the items out of stock, once
+function bookOut(b) {
+  bookItems(b).forEach(function (x) {
+    var it = bookStockItem(x);
+    if (it) it.qty = num(it.qty) - num(x.qty);
+  });
+  b.status = 'Picked';
+  logAudit('Stock out for booking — ' + b.cname + (bookBal(b) > 0 ? ' — still owes ' + fmt(bookBal(b)) : ''));
+  saveDB();
+  rBookList();
+}
+function bookPayForm(id, handover) {
+  var b = DB.bookings.find(function (x) {
+    return x.id === id;
+  });
+  if (!b) return;
+  var done = b.type === 'Delivery' ? 'delivered' : 'picked up';
+  openModal(
+    '<h3><svg class="ic"><use href="#i-cash"/></svg> ' +
+      (handover ? 'How much did ' + esc(b.cname) + ' pay?' : t('receive') + ' — ' + esc(b.cname)) +
+      '</h3><p style="font-size:13px;margin-bottom:12px">' +
+      t('total') +
+      ' ' +
+      fmt(bookTotal(b)) +
+      ' &nbsp;·&nbsp; already paid ' +
+      fmt(bookPaid(b)) +
+      ' &nbsp;·&nbsp; ' +
+      t('balance') +
+      ' <b class="low">' +
+      fmt(bookBal(b)) +
+      '</b></p><div class="frow"><div><label>Paid now</label><input type="number" id="bp_amt" min="0" placeholder="0 if nothing was paid"></div><div><label>&nbsp;</label><button class="btn gray" type="button" onclick="document.getElementById(\'bp_amt\').value=' +
+      bookBal(b) +
+      '">Paid in full</button></div><div><label>' +
+      t('method') +
+      "</label><select id=\"bp_m\" onchange=\"document.getElementById('bp_mw').style.display=this.value==='M-Pesa'?'':'none'\"><option>" +
+      t('cash') +
+      '</option><option>M-Pesa</option><option>' +
+      t('bank') +
+      '</option></select></div><div><label>' +
+      t('date') +
+      '</label><input type="date" id="bp_d" value="' +
+      today() +
+      '"></div></div><div class="frow" id="bp_mw" style="display:none">' +
+      payHowBox() +
+      '<div><label>M-Pesa code</label><input id="bp_mref" class="upcase" placeholder="e.g. SJK4ABC123"></div></div><div class="mt rowflex"><button class="btn" onclick="bookPaySave(\'' +
+      id +
+      "'," +
+      !!handover +
+      ')"><svg class="ic"><use href="#i-save"/></svg> ' +
+      (handover ? 'Save and mark ' + done : t('save')) +
+      '</button><button class="btn gray" onclick="closeModal()">' +
+      t('close') +
+      '</button></div>'
+  );
+  document.getElementById('bp_amt').focus();
+}
+function bookPaySave(id, handover) {
+  var b = DB.bookings.find(function (x) {
+    return x.id === id;
+  });
+  if (!b || (handover && b.status === 'Picked')) return;
+  var raw = document.getElementById('bp_amt').value,
+    amt = num(raw),
+    bal = bookBal(b),
+    m = document.getElementById('bp_m').value,
+    d = document.getElementById('bp_d').value,
+    mref = m === 'M-Pesa' ? document.getElementById('bp_mref').value.trim().toUpperCase() : '';
+  if (raw === '' || amt < 0 || (!handover && !amt)) {
+    alert('How much was paid now?' + (handover ? ' Type 0 if nothing was paid.' : ''));
+    return;
+  }
+  if (amt > bal) {
+    alert(
+      'Only ' + fmt(bal) + ' is owed. Give back change of ' + fmt(amt - bal) + ' and enter ' + fmt(bal) + '.'
+    );
+    return;
+  }
+  if (!sowDateOk(d)) {
+    alert(t('date') + '?');
+    return;
+  }
+  if (amt && mref && !mpesaCodeOk(mref)) {
+    alert('That M-Pesa code does not look right (e.g. SJK4ABC123)');
+    return;
+  }
+  if (amt) {
+    b.payments = (b.payments || []).concat([{ date: d, amount: amt, method: m, mpesa: mref || null }]);
+    DB.income.push({
+      id: uid(),
+      date: d,
+      src: t('book') + ' balance — ' + b.cname,
+      amount: amt,
+      method: m,
+      mpesa: mref || null,
+      bookingId: b.id
+    });
+    logAudit('Booking balance received — ' + b.cname + ' — ' + fmt(amt) + ' (' + m + ')');
+  }
+  closeModal();
+  if (handover) bookOut(b);
+  else {
+    saveDB();
+    rBookList();
+  }
 }
 function printBook() {
   var rows = DB.bookings.map(function (b) {
@@ -563,7 +869,7 @@ function printBook() {
       b.qty,
       fmt(bookTotal(b)),
       fmt(b.deposit),
-      fmt(bookTotal(b) - num(b.deposit)),
+      fmt(bookBal(b)),
       b.ready || '—',
       b.status
     ];

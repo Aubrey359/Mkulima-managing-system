@@ -160,7 +160,7 @@ const T = (n) => new Date(Date.UTC(2026, 11, 1) + n * 60000).toISOString();
     arg: { stale, shadow, last, fill: 'mkulimaDB_v3_cloud_2026-12-' }
   };
   let { ctx, page } = await open(seed);
-  assert.strictEqual(await menu(page), 11, 'the whole Sales menu shows');
+  assert.strictEqual(await menu(page), 5, 'the whole Sales menu shows');
   assert.deepStrictEqual(page.errors, []);
   assert.strictEqual(
     server.get('orders|o2').deleted,
@@ -256,7 +256,7 @@ const T = (n) => new Date(Date.UTC(2026, 11, 1) + n * 60000).toISOString();
   await page.reload();
   await page.waitForFunction(() => SYNC.at && !SYNC.busy, null, { timeout: 15000 });
   await page.waitForTimeout(500);
-  assert.strictEqual(await menu(page), 11, 'the menu shows after a reload too');
+  assert.strictEqual(await menu(page), 5, 'the menu shows after a reload too');
   assert.strictEqual(server.get('orders|o9').deleted, false, 'reopening deletes nothing');
   assert(!log.some((r) => r.deleted && r.coll !== 'cat'), 'nothing was deleted on the server');
   assert.deepStrictEqual(page.errors, []);
