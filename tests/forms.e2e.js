@@ -309,7 +309,7 @@ const LIBS = {
   console.log('Reports (10 types)'.padEnd(22), '→ generated without errors');
   // ---- Restore that backup into a fresh browser
   const ctx2 = await b.newContext();
-  await ctx2.route(/^https?:/, (r) => r.abort());
+  await ctx2.route(/^https:/, (r) => r.abort());
   await ctx2.addInitScript(() => {
     window.Chart = function () {
       return { destroy() {} };
@@ -327,7 +327,18 @@ const LIBS = {
     d.accept();
   });
   p2.on('pageerror', (e) => errs.push('restore: ' + e.message));
-  await p2.goto(PAGE);
+  // Served over http like the real site: from a file:// page Chrome can reload before the
+  // restored data has been written, which never happens on a web address
+  const root = path.resolve(__dirname, '..');
+  const web = require('http').createServer((req, res) => {
+    const f = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    if (!f.startsWith(root) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return res.writeHead(404).end();
+    const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(f)];
+    res.writeHead(200, { 'Content-Type': type || 'application/octet-stream' });
+    res.end(fs.readFileSync(f));
+  });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r));
+  await p2.goto('http://127.0.0.1:' + web.address().port + '/index.html');
   await p2.waitForTimeout(500);
   await p2.evaluate(() => go('set'));
   const fileInput = await p2.$('input[type=file][onchange*="restore"]');
@@ -346,6 +357,8 @@ const LIBS = {
     cust: DB.cust.length,
     stored: (JSON.parse(localStorage.getItem('mkulimaDB_v3') || '{}').orders || []).length
   }));
+  web.closeAllConnections();
+  web.close();
   console.log(
     'Restore'.padEnd(22),
     '→',

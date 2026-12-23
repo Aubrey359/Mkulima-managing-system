@@ -92,7 +92,7 @@ const LIBS = {
     attForm('e1', 'Present', r.id);
   });
   assert.strictEqual(await p.isVisible('#at_in'), true, 'present asks for time in');
-  assert.strictEqual(await p.$('#at_out'), null, 'no time out field');
+  assert.strictEqual(await p.inputValue('#at_out'), '16:00', 'sign out starts at 4 pm');
   await p.fill('#at_in', '07:45');
   await p.click('#modalBox button[onclick^="attSave"]');
   const after = await p.evaluate(() =>

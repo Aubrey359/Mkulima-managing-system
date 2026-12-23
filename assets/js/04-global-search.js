@@ -100,16 +100,8 @@ function gsGo(kind, id) {
     });
     if (!o) return;
     TAB.sales = 1;
+    GS.obq = o.no; // the order book searches every date for it
     go('sales');
-    GS.obq = o.no;
-    setTimeout(function () {
-      var i = document.getElementById('ob_q');
-      if (i) {
-        i.value = GS.obq;
-        GS.obq = '';
-        applyOrderFilters();
-      }
-    }, 80);
   }
   if (kind === 'book') {
     var b = DB.bookings.find(function (x) {

@@ -481,6 +481,13 @@ function saveOrder() {
   alert('✓ ' + t('saved') + ' — ' + o.no);
   var autop = document.getElementById('o_autoprint').checked;
   TAB.sales = 1;
+  // Show the sale just saved, whatever days or search the order book was on
+  OBF.q = OBF.emp = '';
+  OBF.fu = false;
+  if (!obIn(o)) {
+    OBF.mode = 'day';
+    OBF.day = o.date;
+  }
   rSales();
   if (
     autop &&
@@ -498,13 +505,76 @@ function saveOrder() {
       printDoc(o.id, 'Receipt');
     }, 200);
 }
+// Which days the order book shows. Kept here so a sync redraw stays on the same days.
+var OBF = { mode: 'month', day: '', week: '', month: '', q: '', emp: '', fu: false };
+function obMode(mode, day) {
+  OBF.mode = mode;
+  if (mode === 'day') OBF.day = day || today();
+  if (mode === 'week') OBF.week = sowWeekStart(day || today());
+  orderBook();
+}
+// ‹ and ›: one day, week or month at a time
+function obStep(n) {
+  if (OBF.mode === 'day') OBF.day = addDays(OBF.day, n);
+  else if (OBF.mode === 'week') OBF.week = addDays(OBF.week, 7 * n);
+  else shiftMonth('ob_m', n);
+  if (OBF.mode === 'month') OBF.month = document.getElementById('ob_m').value;
+  orderBook();
+}
+function obIn(o) {
+  if (OBF.mode === 'day') return o.date === OBF.day;
+  if (OBF.mode === 'week') return o.date >= OBF.week && o.date <= addDays(OBF.week, 6);
+  if (OBF.mode === 'month') return monthOf(o.date) === OBF.month;
+  return true;
+}
+function obTitle() {
+  return OBF.mode === 'day'
+    ? sowDayName(OBF.day, true)
+    : OBF.mode === 'week'
+      ? sowSpan(OBF.week)
+      : OBF.mode === 'month'
+        ? OBF.month
+        : sowL('All dates', 'Tarehe zote');
+}
 function orderBook() {
+  if (GS.obq) {
+    // Opened from the search box at the top: the receipt can be from any day
+    OBF.mode = 'all';
+    OBF.q = GS.obq;
+    OBF.emp = '';
+    OBF.fu = false;
+    GS.obq = '';
+  }
+  OBF.month = OBF.month || monthOf(today());
+  var chip = function (on, js, label) {
+    return '<button class="btn sm ' + (on ? '' : 'gray') + '" onclick="' + js + '">' + label + '</button>';
+  };
+  var yest = addDays(today(), -1),
+    d = OBF.mode === 'day';
   var h =
     '<div class="card">' +
     hint('sales') +
-    '<div class="toolbar"><button class="btn gray sm" onclick="shiftMonth(\'ob_m\',-1,applyOrderFilters)">‹</button><input type="month" id="ob_m" value="' +
-    today().slice(0, 7) +
-    '" onchange="applyOrderFilters()"><button class="btn gray sm" onclick="shiftMonth(\'ob_m\',1,applyOrderFilters)">›</button>' +
+    '<div class="toolbar">' +
+    chip(d && OBF.day === today(), "obMode('day')", sowL('Today', 'Leo')) +
+    chip(d && OBF.day === yest, "obMode('day','" + yest + "')", sowL('Yesterday', 'Jana')) +
+    chip(OBF.mode === 'week', "obMode('week')", sowL('This week', 'Wiki hii')) +
+    chip(OBF.mode === 'month', "OBF.month='';obMode('month')", sowL('This month', 'Mwezi huu')) +
+    chip(OBF.mode === 'all', "obMode('all')", sowL('All dates', 'Tarehe zote')) +
+    '</div>' +
+    (OBF.mode === 'all'
+      ? ''
+      : '<div class="dayNav"><button class="btn gray" id="ob_prev" title="Back" aria-label="Back" onclick="obStep(-1)">‹</button>' +
+        (d
+          ? '<input type="date" id="ob_d" value="' + OBF.day + '" onchange="if(sowDateOk(this.value))obMode(\'day\',this.value)">'
+          : OBF.mode === 'week'
+            ? '<b class="dayNavT">' + sowSpan(OBF.week) + '</b>'
+            : '<input type="month" id="ob_m" value="' +
+              OBF.month +
+              '" onchange="if(this.value){OBF.month=this.value;orderBook()}">') +
+        '<button class="btn gray" id="ob_next" title="Forward" aria-label="Forward" onclick="obStep(1)">›</button>' +
+        (d ? '<b class="dayNavT">' + sowDayName(OBF.day, true) + '</b>' : '') +
+        '</div>') +
+    '<div id="ob_days" class="obDays"></div><div class="toolbar mt">' +
     '<select id="ob_emp" onchange="applyOrderFilters()"><option value="">' +
     t('all') +
     ' — ' +
@@ -531,19 +601,50 @@ function orderBook() {
     t('print') +
     '</button></div><div id="ob_tbl"></div></div>';
   document.getElementById('salesBody').innerHTML = h;
-  if (GS.obq) {
-    document.getElementById('ob_q').value = GS.obq;
-    GS.obq = '';
-  }
+  document.getElementById('ob_q').value = OBF.q;
+  document.getElementById('ob_emp').value = OBF.emp;
+  document.getElementById('ob_fu').checked = OBF.fu;
   applyOrderFilters();
 }
+// The days with sales in the week or month on screen; tap one to open it
+function obDays() {
+  var el = document.getElementById('ob_days');
+  if (!el) return;
+  if (OBF.mode !== 'week' && OBF.mode !== 'month') {
+    el.innerHTML = '';
+    return;
+  }
+  var per = {};
+  DB.orders.filter(obIn).forEach(function (o) {
+    var p = (per[o.date] = per[o.date] || { n: 0, tot: 0 });
+    p.n++;
+    p.tot += num(o.total);
+  });
+  el.innerHTML = Object.keys(per)
+    .sort()
+    .reverse()
+    .map(function (k) {
+      return (
+        '<button onclick="obMode(\'day\',\'' +
+        esc(k) +
+        '\')"><b>' +
+        sowDayName(k).replace(/ \d{4}$/, '') +
+        '</b><span>' +
+        per[k].n +
+        (per[k].n === 1 ? ' sale' : ' sales') +
+        '</span><span>' +
+        Math.round(per[k].tot).toLocaleString('en-KE') +
+        '</span></button>'
+      );
+    })
+    .join('');
+}
 function filteredOrders() {
-  var m = document.getElementById('ob_m').value,
-    q = (document.getElementById('ob_q').value || '').toLowerCase(),
+  var q = (document.getElementById('ob_q').value || '').toLowerCase(),
     e = document.getElementById('ob_emp').value,
     fu = document.getElementById('ob_fu').checked;
   return DB.orders.filter(function (o) {
-    if (monthOf(o.date) !== m) return false;
+    if (!obIn(o)) return false;
     if (e && o.empId !== e && servedName(o) !== empName(e)) return false;
     if (fu && !o.follow) return false;
     if (q) {
@@ -567,14 +668,22 @@ function changeOBPage(d) {
   renderOBTable();
 }
 function applyOrderFilters() {
+  OBF.q = document.getElementById('ob_q').value || '';
+  OBF.emp = document.getElementById('ob_emp').value;
+  OBF.fu = document.getElementById('ob_fu').checked;
   OB_PAGE = 1;
+  obDays();
   renderOBTable();
 }
 function renderOBTable() {
   var list = filteredOrders();
-  var total = list.reduce(function (a, o) {
-    return a + num(o.total);
-  }, 0);
+  var sum = function (k) {
+      return list.reduce(function (a, o) {
+        return a + num(o[k]);
+      }, 0);
+    },
+    total = sum('total'),
+    owed = sum('balance');
   var pages = Math.max(1, Math.ceil(list.length / OB_PAGE_SIZE));
   if (OB_PAGE > pages) OB_PAGE = pages;
   if (OB_PAGE < 1) OB_PAGE = 1;
@@ -582,6 +691,9 @@ function renderOBTable() {
   var pageList = list
     .slice()
     .reverse()
+    .sort(function (a, b) {
+      return String(b.date).localeCompare(String(a.date));
+    })
     .slice(start, start + OB_PAGE_SIZE);
   var rows = pageList.map(function (o) {
     var c = DB.cust.find(function (x) {
@@ -658,7 +770,10 @@ function renderOBTable() {
     fmt(total) +
     '</b> (' +
     list.length +
-    ' orders)</span><span class="rowflex" style="gap:6px"><button class="btn gray sm" onclick="changeOBPage(-1)" ' +
+    ' orders) · paid ' +
+    fmt(sum('paid')) +
+    (owed > 0 ? ' · <b class="low">owed ' + fmt(owed) + '</b>' : '') +
+    '</span><span class="rowflex" style="gap:6px"><button class="btn gray sm" onclick="changeOBPage(-1)" ' +
     (OB_PAGE <= 1 ? 'disabled' : '') +
     '>‹ Prev</button><span style="font-size:12px">Page ' +
     OB_PAGE +
@@ -890,7 +1005,7 @@ function printOrderBook() {
     '<h2>' +
       t('sales') +
       ' — ' +
-      document.getElementById('ob_m').value +
+      obTitle() +
       '</h2>' +
       tbl(
         ['No', t('date'), t('customer'), t('tended'), t('communicated'), 'Items', t('total'), t('method')],

@@ -2684,6 +2684,7 @@ body[data-theme='dark'] .saTrack i {
   min-height: 44px;
   justify-content: center;
 }
+.dayNav input[type='month'],
 .dayNav input[type='date'] {
   flex: 1 1 140px;
   max-width: 220px;
@@ -2739,4 +2740,54 @@ button.saBar {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* Order book: the days with sales */
+.obDays {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 0 4px;
+}
+.obDays button {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-width: 92px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.obDays button:hover {
+  border-color: var(--green2);
+}
+/* Weekly expenses: the sheet, with the recent weeks beside it on a wide screen */
+.exwGrid {
+  display: grid;
+  gap: 16px;
+}
+.exwGrid table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.exwGrid td {
+  padding: 5px 6px;
+  overflow-wrap: anywhere;
+}
+.exwGrid td input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+@media (min-width: 1000px) {
+  .exwGrid {
+    grid-template-columns: 2fr 1fr;
+  }
 }
