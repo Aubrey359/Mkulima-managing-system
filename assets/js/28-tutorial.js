@@ -518,14 +518,14 @@ function tutResumeNext() {
 function tutDismissPill() {
   TUT_PARK = null;
   document.getElementById('tutResume').style.display = 'none';
-  localStorage.setItem('mk_tut_done_v3', '1');
+  lsSave('mk_tut_done_v3', '1');
 }
 function skipTut() {
   TUT_PARK = null;
   document.getElementById('tutWrap').style.display = 'none';
   var el = document.getElementById('tutResume');
   if (el) el.style.display = 'none';
-  localStorage.setItem('mk_tut_done_v3', '1');
+  lsSave('mk_tut_done_v3', '1');
 }
 document.addEventListener('keydown', function (e) {
   if (document.getElementById('tutWrap').style.display !== 'flex') return;

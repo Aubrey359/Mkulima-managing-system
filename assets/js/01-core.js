@@ -182,7 +182,7 @@ var LOGO_SRC = (function () {
       if (d.length > 100) {
         LOGO_SRC = d;
         try {
-          localStorage.setItem('mk_logo_data', d);
+          lsSave('mk_logo_data', d);
         } catch (e) {}
       }
     } catch (e) {}
@@ -493,28 +493,54 @@ function afDatalist(field, id) {
     '</datalist>'
   );
 }
+/* ---------- Saving on this device ----------
+ A browser gives the site about 5 MB. When that is full a save must never stop the app:
+ room is made by dropping spare copies, and if it still does not fit the app carries on
+ from memory (and the server) and says so. */
+var DISK_FULL = false; // true while the newest data could not be saved in this browser
+function dropDailyCopies() {
+  var n = 0;
+  Object.keys(localStorage).forEach(function (k) {
+    if (k.indexOf(DB_KEY + '_cloud_') !== 0) return;
+    localStorage.removeItem(k);
+    n++;
+  });
+  return n;
+}
+// Save one value; returns false (never throws) when the browser has no room for it
+function lsSave(key, val) {
+  var tryIt = function () {
+    try {
+      localStorage.setItem(key, val);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+  if (tryIt()) return true;
+  try {
+    if (dropDailyCopies() && tryIt()) return true;
+    localStorage.removeItem(DB_KEY + '_bak');
+  } catch (e) {}
+  return tryIt();
+}
+// Write the data to this browser. The spare copy is kept only while there is room for it.
+function storeDB() {
+  var data = JSON.stringify(DB);
+  DISK_FULL = !lsSave(DB_KEY, data);
+  if (!DISK_FULL)
+    try {
+      localStorage.setItem(DB_KEY + '_bak', data);
+    } catch (e) {}
+  return !DISK_FULL;
+}
 function saveDB() {
-  localStorage.setItem(DB_KEY, JSON.stringify(DB));
-  localStorage.setItem(DB_KEY + '_bak', JSON.stringify(DB));
-  cloudBackup();
+  var ok = storeDB();
   try {
     updateBell();
   } catch (e) {}
   if (typeof SYNC !== 'undefined' && SYNC.started) syncSoon();
-}
-function cloudBackup() {
-  try {
-    var data = JSON.stringify(DB);
-    localStorage.setItem(DB_KEY + '_cloud_' + today(), data);
-    var keys = Object.keys(localStorage)
-      .filter(function (k) {
-        return k.indexOf(DB_KEY + '_cloud_') === 0;
-      })
-      .sort();
-    while (keys.length > 10) {
-      localStorage.removeItem(keys.shift());
-    }
-  } catch (e) {}
+  return ok;
 }
 function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

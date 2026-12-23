@@ -72,7 +72,7 @@ document.addEventListener(
 );
 function sndSet(k, v) {
   SND[k] = v;
-  localStorage.setItem(
+  lsSave(
     k === 'on' ? 'mk_snd' : k === 'hover' ? 'mk_sndhov' : 'mk_sndvol',
     k === 'vol' ? String(v) : v ? '1' : '0'
   );

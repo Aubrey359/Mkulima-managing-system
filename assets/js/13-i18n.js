@@ -121,7 +121,7 @@ function applyLang() {
 }
 function toggleLang() {
   LANG = LANG === 'sw' ? 'en' : 'sw';
-  localStorage.setItem('mk_lang', LANG);
+  lsSave('mk_lang', LANG);
   applyLang();
   tutPill();
 }
