@@ -271,7 +271,6 @@ const LIBS = {
     saveDB();
     go('sow');
     document.getElementById('sa_m').value = '2026-12';
-    SOWA_MODE = 'day';
     rSowStats();
   });
   const sa = await p.evaluate(() => {
@@ -292,19 +291,14 @@ const LIBS = {
   assert.strictEqual(sa.stats[0], '4,660', 'month total: 1000 + 10×336 + 300');
   assert.ok(/4,360 seeds/.test(sa.d1) && /300 seeds/.test(sa.d2), sa.d1 + ' / ' + sa.d2);
   assert.ok(
-    /2026-11-30: 4,660 seeds/.test(sa.wk),
-    'week Mon 30 Nov – Sun 6 Dec, only December days: ' + sa.wk
+    /2026-11-30: 5,659 seeds/.test(sa.wk),
+    'week Mon 30 Nov – Sun 6 Dec counts all its days, November too: ' + sa.wk
   );
   assert.ok(/Mary[\s\S]*3,360/.test(sa.who) && /Benta[\s\S]*1,300/.test(sa.who), sa.who);
   assert.ok(/Queen: 5 trays with no tray size/.test(sa.note), 'trays without a size are listed, not guessed');
-  await p.evaluate(() => {
-    SOWA_MODE = 'week';
-    rSowStats();
-  });
-  const bars = await p.evaluate(() =>
-    [...document.querySelectorAll('#sa_body > .mt .saBar')].map((b) => b.title)
-  );
-  assert.ok(bars.length >= 5 && /30\/11 – 6\/12: 4,660 seeds/.test(bars[0]), bars.join(' | '));
+  await p.evaluate(() => sowGoWeek('2026-12-03'));
+  const wkText = await p.innerText('#sw_week');
+  assert.ok(/30 Nov – 6 Dec 2026/.test(wkText) && /5,659/.test(wkText), wkText);
   await p.evaluate(() => sowDayDetail('2026-12-01'));
   assert.ok(/4,360/.test(await p.innerText('#modalBox')), 'tapping a day lists what was planted');
   await p.evaluate(() => closeModal());

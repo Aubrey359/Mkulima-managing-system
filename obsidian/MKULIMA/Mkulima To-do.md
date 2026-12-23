@@ -2,14 +2,23 @@
 tags:
   - mkulima
   - todo
-updated: 2026-12-11
+updated: 2026-12-23
 ---
 
 # Mkulima To-do
 
 Back to [[Mkulima]].
 
+## Now (23 December)
+- [ ] Merge **pull request 2** (full browser storage) first, then the **Sowing Book** pull request.
+- [ ] Open the app on the stuck computer about 5 minutes after merging. Don't clear its browser data.
+- [ ] Re-enter any **sales since 17 December** that are missing.
+- [ ] Replace the Supabase token in GitHub (`SUPABASE_ACCESS_TOKEN`). The "Keep Supabase awake" job fails with error 401.
+
 ## Data
+- [ ] **15 December sowings are saved twice** (Kilimo 18,000, Pretoria 9,000, Faida 3,000, Sweet Georgia 1,800). Delete one of each if they were planted once.
+- [ ] Sowings after 15 December still have to be filled in.
+- [ ] Martin Njoroge's KES 600 deposit is in income 13 times (18 December). Shadrack Waithaka is a customer 11 times.
 - [ ] **Merge duplicate customers.** About 80 customers have two records (one restored, one re-entered after 4 December), with their orders split between them.
 - [ ] **Records from before 30 November** are still missing. They could come from an older backup or a device's saved copy.
 - [x] Same product decided (2026-12-09): Spinach → Fordhook Giant, Onions → Giant leeks; rosemary joins Herbs and spices — Rosemary. Mint tropical and Gloria star / Gloria F1 stay separate.
@@ -19,6 +28,7 @@ Back to [[Mkulima]].
 - [ ] Older sowing entries have no **Sown by** name, so they show as "Not recorded" in Who planted. Names appear from new entries on.
 
 ## Bugs
+- [ ] Local data grows with every sale. Move it from localStorage to IndexedDB in the coming months, before it nears the 5 MB limit.
 - [ ] **Booking deposits are always recorded as Cash**, even when paid by M-Pesa (`assets/js/17-bookings.js`).
 - [ ] **Part-paid sales are labelled "Credit"** for money actually received in Cash or M-Pesa (`assets/js/15-sales.js`).
 - [ ] **Picking up a booking doesn't record the balance** the customer still owes.
@@ -27,7 +37,7 @@ Back to [[Mkulima]].
 - [x] Deleting a receipt left its payments in income. Fixed 2026-12-08.
 
 ## Check now that it's live
-- [ ] Merge the propagation receipt and reports change (`57566d1`) into `main`, then print a receipt for a client with several varieties.
+- [ ] Print a propagation receipt for a client with several varieties.
 - [x] Loise opened the app and the product clean-up ran (audit trail: "Tidied products").
 - [ ] **Loise sets the Sowing Team password** (Settings → Password → Sowing Team). Until then the Sowing Team can't sign in.
 - [ ] Loise opens the app so the stock clean-up runs; check the audit entry "Tidied stock" and the merged quantities.
