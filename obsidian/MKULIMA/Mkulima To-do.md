@@ -10,8 +10,8 @@ updated: 2026-12-23
 Back to [[Mkulima]].
 
 ## Now (23 December)
-- [ ] Merge **pull request 2** (full browser storage) first, then the **Sowing Book** pull request.
-- [ ] Open the app on the stuck computer about 5 minutes after merging. Don't clear its browser data.
+- [x] Merged the full browser storage fix and the Sowing Book changes (23 December).
+- [ ] Open the app on the stuck computer. Don't clear its browser data.
 - [ ] Re-enter any **sales since 17 December** that are missing.
 - [ ] Replace the Supabase token in GitHub (`SUPABASE_ACCESS_TOKEN`). The "Keep Supabase awake" job fails with error 401.
 
