@@ -17,7 +17,7 @@ Back to [[Mkulima]].
 
 ## Data
 - [ ] **15 December sowings are saved twice** (Kilimo 18,000, Pretoria 9,000, Faida 3,000, Sweet Georgia 1,800). Delete one of each if they were planted once.
-- [ ] Sowings after 15 December still have to be filled in.
+- [ ] Finish filling in forgotten sowings. The team had reached 17 December when this was written (23 December).
 - [ ] Martin Njoroge's KES 600 deposit is in income 13 times (18 December). Shadrack Waithaka is a customer 11 times.
 - [ ] **Merge duplicate customers.** About 80 customers have two records (one restored, one re-entered after 4 December), with their orders split between them.
 - [ ] **Records from before 30 November** are still missing. They could come from an older backup or a device's saved copy.
