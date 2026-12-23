@@ -52,7 +52,11 @@ const PAGE = 'file://' + path.resolve(__dirname, '../index.html');
     doLoadDemo();
     closeModal();
   });
-  await p.waitForTimeout(300);
+  // Loading the demo data starts a sync, which redraws the page. Let it finish first, so it
+  // can't replace a button while it is being clicked.
+  await p.waitForFunction(() => SYNC.at && !SYNC.busy);
+  await p.evaluate(() => syncNow());
+  await p.waitForFunction(() => !SYNC.busy && !syncPendingKeys().length);
 
   const screens = [['inv'], ['sales', 1], ['book'], ['sow'], ['crm'], ['emp'], ['att']];
   for (const [page, tab] of screens) {
