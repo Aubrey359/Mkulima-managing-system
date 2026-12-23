@@ -206,7 +206,7 @@ function msgBox(title, html) {
 }
 function remNotifyToggle() {
   if (notifOn()) {
-    localStorage.setItem('mk_notif', '0');
+    lsSave('mk_notif', '0');
     msgBox(
       '<svg class="ic"><use href="#i-bell-off"/></svg> Alerts off',
       'Phone/desktop alerts are turned off. The bell still shows your reminders.'
@@ -222,8 +222,8 @@ function remNotifyToggle() {
   }
   Notification.requestPermission().then(function (p) {
     if (p === 'granted') {
-      localStorage.setItem('mk_notif', '1');
-      localStorage.setItem('mk_rem_last', '0');
+      lsSave('mk_notif', '1');
+      lsSave('mk_rem_last', '0');
       remNotify();
       msgBox(
         '<svg class="ic"><use href="#i-check"/></svg> Alerts on',
@@ -250,8 +250,8 @@ function remNotify() {
     // Throttle routine alerts; always allow a new urgent signature through
     if (sig === lastSig) return;
     if (!due && Date.now() - last < 4 * 3600000) return;
-    localStorage.setItem('mk_rem_sig', sig);
-    localStorage.setItem('mk_rem_last', String(Date.now()));
+    lsSave('mk_rem_sig', sig);
+    lsSave('mk_rem_last', String(Date.now()));
     var urgent = R.filter(function (x) {
       return x.n <= 0;
     }).length;

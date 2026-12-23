@@ -32,7 +32,7 @@ var FONTS = {
 function setFont(f) {
   var x = FONTS[f] || FONTS.default;
   document.documentElement.style.setProperty('--font', x[1]);
-  localStorage.setItem('mk_font', f);
+  lsSave('mk_font', f);
   document.querySelectorAll('.fontSwatch').forEach(function (s) {
     s.classList.toggle('on', s.getAttribute('data-f') === f);
   });
@@ -62,7 +62,7 @@ function fontPicker() {
 }
 function setNavPos(p) {
   document.body.setAttribute('data-navpos', p === 'left' ? '' : p);
-  localStorage.setItem('mk_navpos', p);
+  lsSave('mk_navpos', p);
 }
 function applyNavPos(p) {
   setNavPos(p);
@@ -75,7 +75,7 @@ function toggleSidebarHide() {
     return;
   }
   var hidden = document.body.classList.toggle('navHidden');
-  localStorage.setItem('mk_navhidden', hidden ? '1' : '0');
+  lsSave('mk_navhidden', hidden ? '1' : '0');
 }
 function applySidebarHidden() {
   if (window.innerWidth > 900 && localStorage.getItem('mk_navhidden') === '1')
@@ -83,7 +83,7 @@ function applySidebarHidden() {
 }
 function setTheme(th) {
   document.body.setAttribute('data-theme', th === 'green' ? '' : th);
-  localStorage.setItem('mk_theme', th);
+  lsSave('mk_theme', th);
   document.querySelectorAll('.swatch').forEach(function (s) {
     s.classList.toggle('on', s.getAttribute('data-th') === th);
   });
@@ -249,7 +249,7 @@ function printAudit() {
   printHTML('<h2>Audit Trail — ' + today() + '</h2>' + tbl(['When', 'User', 'Role', 'Action'], rows));
 }
 function backup() {
-  localStorage.setItem('mk_lastbackup', String(Date.now()));
+  lsSave('mk_lastbackup', String(Date.now()));
   logAudit('Backup downloaded');
   var wb = XLSX.utils.book_new();
   var sheets = {
@@ -298,7 +298,13 @@ function restore(inp) {
           return;
         }
         DB = d;
-        saveDB();
+        if (!saveDB()) {
+          alert(
+            'This browser has no room for the backup, so nothing was restored. Try another browser or computer.'
+          );
+          location.reload();
+          return;
+        }
         alert('Restored');
         location.reload();
       } catch (err) {

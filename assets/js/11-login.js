@@ -152,9 +152,9 @@ function finishLogin(r, note) {
   if (prev && prev !== r && !syncPendingKeys(prev).length) syncWipeLocal();
   // Loise must see every record: force a full pull on (re)login.
   if (r === 'loise') localStorage.removeItem(SYNC_LAST_KEY);
-  localStorage.setItem(SYNC_ROLE_KEY, r);
+  lsSave(SYNC_ROLE_KEY, r);
   session = sessFor(r);
-  localStorage.setItem(SES_KEY, JSON.stringify(session));
+  lsSave(SES_KEY, JSON.stringify(session));
   if (note) logAudit(note);
   sndOk();
   enterApp();
@@ -217,6 +217,19 @@ function doLogout(force) {
     .catch(function () {})
     .then(function () {
       var n = syncPendingKeys().length;
+      if (n && DISK_FULL) {
+        // Not saved here and not uploaded: logging out would lose them
+        if (!force)
+          alert(
+            n +
+              ' change' +
+              (n > 1 ? 's are' : ' is') +
+              ' not uploaded yet and this browser has no room to keep them. Connect to the internet, wait for "Synced", then log out.'
+          );
+        syncStart();
+        resetIdle();
+        return;
+      }
       if (
         n &&
         !force &&

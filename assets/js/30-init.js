@@ -1,5 +1,6 @@
 /* ================= INIT ================= */
 loadDB();
+storageTidy();
 buildLogin();
 var mk_theme = localStorage.getItem('mk_theme') || 'green';
 document.body.setAttribute('data-theme', mk_theme === 'green' ? '' : mk_theme);
@@ -36,8 +37,8 @@ function bootSession() {
       if (r && ROLES[r] && !(u.user_metadata || {}).must_change) {
         if (!session) {
           session = sessFor(r);
-          localStorage.setItem(SES_KEY, JSON.stringify(session));
-          localStorage.setItem(SYNC_ROLE_KEY, r);
+          lsSave(SES_KEY, JSON.stringify(session));
+          lsSave(SYNC_ROLE_KEY, r);
           enterApp();
         }
         syncStart();

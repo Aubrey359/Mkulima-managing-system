@@ -37,6 +37,7 @@ var SYNC_COLLS = [
 var SYNC_SHADOW_KEY = 'mk_sync_shadow',
   SYNC_LAST_KEY = 'mk_sync_last',
   SYNC_ROLE_KEY = 'mk_sync_role',
+  SYNC_REPAIR_KEY = 'mk_sync_repair',
   SYNC_EVERY = 20000;
 var SB = null,
   SYNC = {
@@ -51,12 +52,27 @@ var SB = null,
     started: false
   };
 
+// Where the sign-in is kept: this browser, or memory if the browser has no room left
+var SB_MEM = {},
+  SB_STORE = {
+    getItem: function (k) {
+      return k in SB_MEM ? SB_MEM[k] : localStorage.getItem(k);
+    },
+    setItem: function (k, v) {
+      if (lsSave(k, v)) delete SB_MEM[k];
+      else SB_MEM[k] = v;
+    },
+    removeItem: function (k) {
+      delete SB_MEM[k];
+      localStorage.removeItem(k);
+    }
+  };
 function sbInit() {
   if (SB) return SB;
   try {
     if (window.supabase && supabase.createClient)
       SB = supabase.createClient(SB_URL, SB_KEY, {
-        auth: { persistSession: true, autoRefreshToken: true, storageKey: 'mk_sb_auth' }
+        auth: { persistSession: true, autoRefreshToken: true, storageKey: 'mk_sb_auth', storage: SB_STORE }
       });
   } catch (e) {
     SB = null;
@@ -70,10 +86,56 @@ function syncLoadShadow() {
     SYNC.shadow = {};
   }
 }
-function syncSaveShadow() {
+// Save the data and the record of what the server has, both or neither. If only the second were
+// saved, records missing from the first would look deleted here and be deleted for everyone.
+function syncSaveBoth() {
+  var old = localStorage.getItem(DB_KEY);
+  if (!storeDB()) return false;
+  if (lsSave(SYNC_SHADOW_KEY, JSON.stringify(SYNC.shadow))) return true;
+  if (old !== null) lsSave(DB_KEY, old);
+  DISK_FULL = true;
+  return false;
+}
+/* Runs once when the app opens, on browsers that still hold the old daily copies.
+ If the browser had run out of room, its saved data can be older than its record of what the
+ server has (see syncSaveBoth). Bring the data up to that record before anything is uploaded.
+ Records made here that the server has never seen are kept, and upload as usual. */
+function storageTidy() {
+  var hasCopies = Object.keys(localStorage).some(function (k) {
+    return k.indexOf(DB_KEY + '_cloud_') === 0;
+  });
+  if (!hasCopies) return;
+  var wasFull = false;
   try {
-    localStorage.setItem(SYNC_SHADOW_KEY, JSON.stringify(SYNC.shadow));
-  } catch (e) {}
+    localStorage.setItem('mk_probe', new Array(100001).join('x'));
+  } catch (e) {
+    wasFull = true;
+  }
+  localStorage.removeItem('mk_probe');
+  dropDailyCopies();
+  if (!wasFull) return;
+  var cur = syncFlatten(),
+    r = localStorage.getItem(SYNC_ROLE_KEY),
+    byColl = {},
+    replaced = {},
+    n = 0;
+  Object.keys(SYNC.shadow).forEach(function (k) {
+    var p = syncSplit(k),
+      srv = SYNC.shadow[k];
+    if (srv === undefined || cur[k] === srv || !syncReadable(p[0], r)) return;
+    if (syncIsCounter(p[1]) && num(cur[k]) > num(srv)) return;
+    if (cur[k] !== undefined) replaced[k] = cur[k];
+    syncSet(p[0], p[1], JSON.parse(srv), byColl);
+    n++;
+  });
+  // Download everything before uploading, and drop records that were deleted elsewhere meanwhile
+  lsSave(SYNC_REPAIR_KEY, '1');
+  localStorage.removeItem(SYNC_LAST_KEY);
+  if (!n) return;
+  syncApply(byColl);
+  storeDB();
+  // What was replaced is kept on this device, in case someone ever needs to look
+  lsSave('mk_repaired', JSON.stringify({ at: new Date().toISOString(), was: replaced }));
 }
 // What a role may upload (the server enforces the same rule)
 function syncWritable(coll, r) {
@@ -112,8 +174,7 @@ function syncPurgeExpenses() {
     )
       delete SYNC.shadow[k];
   });
-  syncSaveShadow();
-  syncSaveLocal();
+  syncSaveBoth();
 }
 // Counters (receipt numbers etc.) must never go backwards when two devices disagree
 function syncIsCounter(id) {
@@ -146,10 +207,6 @@ function syncPendingKeys(r) {
   for (k in SYNC.shadow) if (!(k in cur) && syncWritable(syncSplit(k)[0], r)) out.push(k);
   return out;
 }
-function syncSaveLocal() {
-  localStorage.setItem(DB_KEY, JSON.stringify(DB));
-  localStorage.setItem(DB_KEY + '_bak', JSON.stringify(DB));
-}
 
 function syncPush() {
   var cur = syncFlatten(),
@@ -178,7 +235,7 @@ function syncPush() {
               if (r.deleted) delete SYNC.shadow[k];
               else SYNC.shadow[k] = cur[k];
             });
-            syncSaveShadow();
+            syncSaveBoth();
           });
       });
     }, Promise.resolve())
@@ -230,7 +287,8 @@ function fullResync() {
 }
 function syncPull() {
   var since = localStorage.getItem(SYNC_LAST_KEY),
-    first = !since;
+    first = !since,
+    repair = first && localStorage.getItem(SYNC_REPAIR_KEY) === '1';
   return syncFetchSince(since).then(function (rows) {
     rows = rows.filter(function (r) {
       return syncReadable(r.coll);
@@ -285,6 +343,12 @@ function syncPull() {
         }
         return;
       }
+      // After running out of room (see storageTidy): the server once had this record and it was deleted
+      if (repair && srv === undefined && SYNC.shadow[k] === undefined && syncReadable(r.coll)) {
+        syncSet(r.coll, r.id, undefined, byColl);
+        changed++;
+        return;
+      }
       // Unsaved local edit wins (it is uploaded next), except settings on a device's very first sync
       if (localEdit && !(first && r.coll === '_meta')) return;
       if (srv === undefined) delete SYNC.shadow[k];
@@ -292,28 +356,31 @@ function syncPull() {
       syncSet(r.coll, r.id, srv === undefined ? undefined : r.data, byColl);
       changed++;
     });
-    Object.keys(byColl).forEach(function (c) {
-      var ch = byColl[c],
-        seen = {};
-      var arr = (DB[c] || [])
-        .filter(function (x) {
-          var id = String(x.id);
-          seen[id] = 1;
-          return !(id in ch) || ch[id] !== undefined;
-        })
-        .map(function (x) {
-          var id = String(x.id);
-          return id in ch ? ch[id] : x;
-        });
-      Object.keys(ch).forEach(function (id) {
-        if (!seen[id] && ch[id] !== undefined) arr.push(ch[id]);
-      });
-      DB[c] = arr;
-    });
-    syncSaveShadow();
-    if (last) localStorage.setItem(SYNC_LAST_KEY, last);
-    if (changed) syncSaveLocal();
+    syncApply(byColl);
+    // Only move the "downloaded up to" mark once what was downloaded is really saved here
+    if (syncSaveBoth() && last && lsSave(SYNC_LAST_KEY, last)) localStorage.removeItem(SYNC_REPAIR_KEY);
     return changed;
+  });
+}
+// Put changed records ({list: {id: record, or undefined when deleted}}) into the data
+function syncApply(byColl) {
+  Object.keys(byColl).forEach(function (c) {
+    var ch = byColl[c],
+      seen = {};
+    var arr = (DB[c] || [])
+      .filter(function (x) {
+        var id = String(x.id);
+        seen[id] = 1;
+        return !(id in ch) || ch[id] !== undefined;
+      })
+      .map(function (x) {
+        var id = String(x.id);
+        return id in ch ? ch[id] : x;
+      });
+    Object.keys(ch).forEach(function (id) {
+      if (!seen[id] && ch[id] !== undefined) arr.push(ch[id]);
+    });
+    DB[c] = arr;
   });
 }
 function syncSet(coll, id, val, byColl) {
@@ -443,6 +510,7 @@ function syncShow(st) {
           : st === 'neterr'
             ? 'Server not responding' + waiting
             : 'Sync problem' + waiting;
+  if (DISK_FULL) txt += ' — browser storage full';
   el.textContent = txt;
   el.title =
     st === 'err'
@@ -452,8 +520,13 @@ function syncShow(st) {
         : st === 'offline'
           ? 'This device has no internet. Changes stay saved here and upload when the connection returns.'
           : 'Click to sync now';
-  el.style.color =
-    st === 'ok'
+  if (DISK_FULL)
+    el.title =
+      'This browser has no room left to keep the data. Stay online: everything still goes to the server. ' +
+      el.title;
+  el.style.color = DISK_FULL
+    ? 'var(--red)'
+    : st === 'ok'
       ? 'var(--green2)'
       : st === 'busy'
         ? 'var(--muted)'
@@ -475,7 +548,9 @@ document.addEventListener('focusout', function () {
 });
 // A page refresh or close must not silently throw away a half-filled sale or booking
 window.addEventListener('beforeunload', function (e) {
-  if (typeof formDirty !== 'function' || !formDirty()) return;
+  // Changes that are neither saved in this browser nor uploaded would be lost
+  var unsaved = DISK_FULL && session && syncPendingKeys().length;
+  if (!unsaved && (typeof formDirty !== 'function' || !formDirty())) return;
   e.preventDefault();
   e.returnValue = '';
 });
@@ -495,7 +570,7 @@ function numPool() {
 }
 function numSavePool(p) {
   try {
-    localStorage.setItem(NUM_POOL_KEY, JSON.stringify(p));
+    lsSave(NUM_POOL_KEY, JSON.stringify(p));
   } catch (e) {}
 }
 function deviceCode() {
@@ -504,7 +579,7 @@ function deviceCode() {
     c =
       'ABCDEFGHJKMNPQRSTUVWXYZ'.charAt(Math.floor(Math.random() * 23)) +
       '23456789'.charAt(Math.floor(Math.random() * 8));
-    localStorage.setItem('mk_device', c);
+    lsSave('mk_device', c);
   }
   return c;
 }
