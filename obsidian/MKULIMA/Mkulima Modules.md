@@ -13,7 +13,7 @@ Back to [[Mkulima]]. Who sees each page is in [[Mkulima Roles & Access]].
 - **Bookings**: customers who pay a deposit now and pick up later. Shown as one card per booking, each product on its own line, so it fits a phone.
 - **Inventory**: stock lines (crop plus variety). Every catalogue product has one stock line, and every stock line is in the catalogue; the same product under two spellings is merged.
 - **Catalogue**: every product and variety with its standard price, an optional description and days to be ready, and its stock on hand. Loise can add a **new product with several varieties**, or a **variety** to an existing crop.
-- **Sowing Book**: what was planted, when and by whom, with a calendar of when it will be ready, a **Seeds planted** card (seeds per day and per week, who planted, which crops) and a **blank sowing sheet** to print.
+- **Sowing Book**: what was planted, when and by whom, with a calendar of when it will be ready, **Find what was planted** (‹ › day arrows, or search every date), **Seeds planted per week** and **per month** (who planted, which crops) and a **blank sowing sheet** to print. Forgotten records can be filled in for any past day.
 - **Propagation**: customers who bring their own seeds. A job can hold several varieties; fees, total and balance are worked out as rows are added. One receipt lists all the varieties brought together.
 - **Manure**: goat manure sales.
 - **Customers**: directory, price history, follow-ups, statements.

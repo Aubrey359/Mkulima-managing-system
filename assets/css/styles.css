@@ -2671,3 +2671,72 @@ body[data-theme='dark'] .saTrack i {
     text-align: left;
   }
 }
+
+/* Sowing Book: day and week arrows, and the lists they show */
+.dayNav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dayNav .btn {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+.dayNav input[type='date'] {
+  flex: 1 1 140px;
+  max-width: 220px;
+  width: auto;
+  min-height: 44px;
+}
+.dayNav .btn[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+.dayNavT {
+  text-align: center;
+  min-width: 150px;
+}
+.dayInfo {
+  margin: 8px 0;
+  line-height: 1.7;
+}
+.saBig {
+  font-size: 24px;
+}
+.saAct {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.saDate {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.saDate.on {
+  border-color: var(--green2);
+  font-weight: 700;
+}
+button.saBar {
+  width: 100%;
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}

@@ -1,5 +1,20 @@
 /* ================= SOWING + CALENDAR ================= */
 function rSow() {
+  // Redrawn by a sync while the page is open: stay on the same dates. A fresh visit starts at today.
+  var had = document.getElementById('s_date'),
+    val = function (id, dflt) {
+      var el = had && document.getElementById(id);
+      return (el && el.value) || dflt;
+    },
+    keep = {
+      date: val('s_date', today()),
+      by: val('s_by', ''),
+      list: val('s_m', monthOf(today())),
+      cal: val('cal_m', monthOf(today())),
+      stats: val('sa_m', monthOf(today())),
+      y: window.scrollY
+    };
+  if (!had) SOW = { day: today(), week: sowWeekStart(today()), q: '' };
   var h =
     hint('sow') +
     (role() === 'sowing' ? remCardHTML() : '') +
@@ -8,11 +23,11 @@ function rSow() {
     ' — ' +
     t('sow') +
     '</h3><div class="frow">' +
-    '<div><label>' +
+    '<div style="grid-column:1/-1"><label>' +
     t('date') +
-    ' planted</label><input type="date" id="s_date" value="' +
-    today() +
-    '"></div>' +
+    ' planted</label><div class="dayNav"><button type="button" class="btn gray" id="s_prev" title="Day before" aria-label="Day before" onclick="sowStepDate(-1)">‹</button><input type="date" id="s_date" onchange="sowDateShow()"><button type="button" class="btn gray" id="s_next" title="Day after" aria-label="Day after" onclick="sowStepDate(1)">›</button><button type="button" class="btn amber" id="s_today" onclick="sowSetDate(today())">' +
+    sowL('Today', 'Leo') +
+    '</button></div><div id="s_dinfo" class="dayInfo"></div></div>' +
     '<div><label><svg class="ic"><use href="#i-users"/></svg> Sown by</label><input id="s_by" list="s_by_dl" placeholder="Name of who planted">' +
     afDatalist('sower', 's_by_dl') +
     '</div>' +
@@ -26,6 +41,8 @@ function rSow() {
     '</label><input id="s_notes"><div class="mt"><button class="btn" onclick="saveSow()"><svg class="ic"><use href="#i-save"/></svg> ' +
     t('save') +
     '</button></div></div>' +
+    sowDayCard() +
+    sowWeekCard() +
     sowStatsCard() +
     '<div class="card"><h3><svg class="ic"><use href="#i-calendar"/></svg> ' +
     t('calendar') +
@@ -42,10 +59,24 @@ function rSow() {
     t('print') +
     '</button><button class="btn amber sm" onclick="printBlankSow()"><svg class="ic"><use href="#i-printer"/></svg> Blank sowing sheet</button></div><div id="sow_tbl"></div></div>';
   document.getElementById('content').innerHTML = h;
+  document.getElementById('s_by').value = keep.by;
+  document.getElementById('s_m').value = keep.list;
+  document.getElementById('cal_m').value = keep.cal;
+  document.getElementById('sa_m').value = keep.stats;
   sAddItemRow();
+  sowSetDate(keep.date);
+  sowRefresh();
+  if (had) window.scrollTo(0, keep.y);
+}
+// Redraw everything that shows sowing records, leaving the form alone
+function sowRefresh() {
+  if (!document.getElementById('sow_tbl')) return;
+  sowDateShow();
+  rSowDay();
+  rSowWeek();
+  rSowStats();
   rSowList();
   renderCal();
-  rSowStats();
 }
 function sAddItemRow() {
   var tb = document.getElementById('s_items');
@@ -114,41 +145,48 @@ function saveSow() {
     expiry = document.getElementById('s_expiry').value,
     notes = document.getElementById('s_notes').value,
     by = (document.getElementById('s_by').value || '').trim();
-  afTrack('seedcompany', company);
-  if (by) afTrack('sower', by);
-  var noCells = [].some.call(document.querySelectorAll('#s_items tr'), function (tr) {
-    return (
-      tr.querySelector('.si_unit').value === 'trays' &&
-      num(tr.querySelector('.si_qty').value) > 0 &&
-      !tr.querySelector('.si_cells').value
-    );
-  });
-  if (noCells) {
-    alert('Tray size? Pick how many cells the trays have (e.g. 336-cell), so the seeds can be counted.');
+  // Everything is checked first, so a sowing is never saved half way
+  if (!sowDateOk(date)) {
+    alert('Check the date planted — it does not look like a real date.');
     return;
   }
-  var rows = document.querySelectorAll('#s_items tr');
-  var saved = 0,
-    seen = {};
-  rows.forEach(function (tr) {
-    var sel = tr.querySelector('.si_var');
-    var vid = sel ? sel.value : '';
+  if (expiry && !sowDateOk(expiry)) {
+    alert('Check the seed expiry date — it does not look like a real date.');
+    return;
+  }
+  var recs = [],
+    seen = {},
+    err = '';
+  document.querySelectorAll('#s_items tr').forEach(function (tr) {
+    if (err) return;
     var v = DB.inv.find(function (x) {
-      return x.id === vid;
+      return x.id === tr.querySelector('.si_var').value;
     });
-    var custom = tr.querySelector('.si_custom');
-    var variety = v ? invLabel(v) : custom ? custom.value.trim() : '';
-    if (!variety) return;
-    if (seen[variety]) {
-      alert('Duplicate product: ' + variety);
+    var variety = v ? invLabel(v) : tr.querySelector('.si_custom').value.trim(),
+      qty = num(tr.querySelector('.si_qty').value),
+      unit = tr.querySelector('.si_unit').value,
+      cells = unit === 'trays' ? num(tr.querySelector('.si_cells').value) : 0,
+      ready = tr.querySelector('.si_ready').value;
+    if (!variety) {
+      if (qty > 0) err = 'Which product? One row has a quantity but no product.';
       return;
     }
-    seen[variety] = 1;
-    var qty = num(tr.querySelector('.si_qty').value);
-    var unit = tr.querySelector('.si_unit').value;
-    var ready = tr.querySelector('.si_ready').value;
-    var cells = unit === 'trays' ? num(tr.querySelector('.si_cells').value) : 0;
-    DB.sowing.push({
+    if (seen[variety.toLowerCase()]) err = 'Duplicate product: ' + variety;
+    else if (qty <= 0) err = 'How many? Enter the quantity for ' + variety + '.';
+    else if (unit === 'trays' && !cells)
+      err = 'Tray size? Pick how many cells the trays have (e.g. 336-cell), so the seeds can be counted.';
+    else if (ready && !sowDateOk(ready))
+      err = 'Check the expected ready date for ' + variety + ' — it does not look like a real date.';
+    else if (ready && ready < date)
+      err =
+        variety +
+        ' cannot be ready (' +
+        sowDayName(ready) +
+        ') before it was planted (' +
+        sowDayName(date) +
+        ').';
+    seen[variety.toLowerCase()] = 1;
+    recs.push({
       by: by,
       cells: cells || '',
       id: uid(),
@@ -162,19 +200,107 @@ function saveSow() {
       seedCompany: company,
       expiry: expiry
     });
-    logAudit('Sowed ' + variety + ' (' + qty + ' ' + unit + ')');
-    saved++;
   });
-  if (!saved) {
-    alert(t('variety') + '?');
+  if (!err && !recs.length) err = t('variety') + '?';
+  if (err) {
+    alert(err);
     return;
   }
-  document.getElementById('s_company').value = '';
-  document.getElementById('s_expiry').value = '';
+  if (
+    date > today() &&
+    !confirm(sowDayName(date) + ' has not come yet. Save it as planted on that day anyway?')
+  )
+    return;
+  var twice = recs.filter(function (r) {
+    return DB.sowing.some(function (s) {
+      return (
+        s.date === r.date &&
+        String(s.variety).trim().toLowerCase() === r.variety.toLowerCase() &&
+        num(s.qty) === r.qty &&
+        s.unit === r.unit
+      );
+    });
+  });
+  if (
+    twice.length &&
+    !confirm(
+      'Already recorded for ' +
+        sowDayName(date) +
+        ':\n' +
+        twice
+          .map(function (r) {
+            return r.variety + ' — ' + r.qty.toLocaleString() + ' ' + r.unit;
+          })
+          .join('\n') +
+        '\n\nSave again anyway?'
+    )
+  )
+    return;
+  recs.forEach(function (r) {
+    DB.sowing.push(r);
+    logAudit(
+      'Sowed ' + r.variety + ' (' + r.qty + ' ' + r.unit + ')' + (date === today() ? '' : ' on ' + date)
+    );
+  });
+  afTrack('seedcompany', company);
+  if (by) afTrack('sower', by);
   saveDB();
-  rSowList();
-  renderCal();
-  rSowStats();
+  // Empty the form so a second tap on Save cannot record it twice. The date and name stay,
+  // ready for the next forgotten record.
+  document.getElementById('s_items').innerHTML = '';
+  sAddItemRow();
+  ['s_company', 's_expiry', 's_notes'].forEach(function (k) {
+    document.getElementById(k).value = '';
+  });
+  // Show what was just saved, even when it belongs to another week or month
+  SOW.q = '';
+  SOW.day = date;
+  SOW.week = sowWeekStart(date);
+  document.getElementById('sw_q').value = '';
+  document.getElementById('s_m').value = monthOf(date);
+  document.getElementById('sa_m').value = monthOf(date);
+  sowRefresh();
+  if (typeof formSnapTake === 'function') formSnapTake();
+  alert(
+    '✓ ' +
+      t('saved') +
+      ' — ' +
+      recs.length +
+      (recs.length === 1 ? ' product' : ' products') +
+      ' planted on ' +
+      sowDayName(date)
+  );
+}
+// Delete one sowing record, after asking
+function sowDel(id) {
+  var s = DB.sowing.find(function (x) {
+    return x.id === id;
+  });
+  if (!s) return;
+  uiConfirm(
+    'Delete <b>' +
+      esc(s.variety) +
+      '</b>, ' +
+      num(s.qty).toLocaleString() +
+      ' ' +
+      esc(s.unit) +
+      ', planted on ' +
+      sowDayName(s.date) +
+      '?',
+    "sowDelDo('" + id + "')"
+  );
+}
+function sowDelDo(id) {
+  var s = DB.sowing.find(function (x) {
+    return x.id === id;
+  });
+  if (!s) return;
+  DB.sowing = DB.sowing.filter(function (x) {
+    return x.id !== id;
+  });
+  logAudit('Deleted sowing ' + s.variety + ' (' + s.qty + ' ' + s.unit + ', ' + s.date + ')');
+  saveDB();
+  sowRefresh();
 }
 function shiftMonth(inputId, delta, cb) {
   var el = document.getElementById(inputId);
@@ -347,6 +473,7 @@ function dayInfo(ds) {
   var ev = calEvents(ds);
   var d = utcDay(ds);
   var h =
+    sowModalNav('dayInfo', ds) +
     '<h3><svg class="ic"><use href="#i-calendar"/></svg> ' +
     d.toLocaleDateString('en-KE', {
       timeZone: 'UTC',
@@ -386,9 +513,9 @@ function dayInfo(ds) {
       '</b></p>';
   }
   h +=
-    '<div class="mt rowflex"><button class="btn sm" onclick="closeModal();var s=document.getElementById(\'s_date\');if(s){s.value=\'' +
+    '<div class="mt rowflex"><button class="btn sm" onclick="closeModal();sowAddOn(\'' +
     ds +
-    '\';s.scrollIntoView({behavior:\'smooth\',block:\'center\'});s.focus()}"><svg class="ic"><use href="#i-sprout"/></svg> Record a sowing on this day</button><button class="btn gray" onclick="closeModal()">' +
+    '\')"><svg class="ic"><use href="#i-sprout"/></svg> Record a sowing on this day</button><button class="btn gray" onclick="closeModal()">' +
     t('close') +
     '</button></div>';
   openModal(h);
@@ -408,9 +535,10 @@ function rSowList() {
     .filter(function (s) {
       return monthOf(s.date) === m;
     })
+    .sort(sowNewest)
     .map(function (s) {
       return [
-        s.date,
+        '<span style="white-space:nowrap">' + sowDayName(s.date) + '</span>',
         esc(s.variety) + (s.by ? '<br><small>by ' + esc(s.by) + '</small>' : ''),
         num(s.qty).toLocaleString() +
           ' ' +
@@ -426,9 +554,9 @@ function rSowList() {
           (role() !== 'sowing'
             ? '<button class="btn sm" onclick="sowReady(\'' + s.id + '\')">Ready → Stock</button> '
             : '') +
-          '<button class="btn red sm" onclick="DB.sowing=DB.sowing.filter(function(x){return x.id!==\'' +
+          '<button class="btn red sm" onclick="sowDel(\'' +
           s.id +
-          '\'});saveDB();rSowList();renderCal();rSowStats()">x</button>'
+          '\')">x</button>'
       ];
     });
   document.getElementById('sow_tbl').innerHTML = tbl(
@@ -503,7 +631,18 @@ function saveEditSow(id) {
     return x.id === id;
   });
   if (!s) return;
-  s.date = document.getElementById('es_date').value;
+  var nd = document.getElementById('es_date').value,
+    nr = document.getElementById('es_ready').value,
+    nx = document.getElementById('es_expiry').value;
+  if (!sowDateOk(nd) || (nr && !sowDateOk(nr)) || (nx && !sowDateOk(nx))) {
+    alert('Check the dates — one of them does not look like a real date.');
+    return;
+  }
+  if (nr && nr < nd) {
+    alert('It cannot be ready (' + sowDayName(nr) + ') before it was planted (' + sowDayName(nd) + ').');
+    return;
+  }
+  s.date = nd;
   s.variety = document.getElementById('es_variety').value;
   s.qty = num(document.getElementById('es_qty').value);
   s.unit = document.getElementById('es_unit').value;
@@ -516,9 +655,8 @@ function saveEditSow(id) {
   s.status = document.getElementById('es_status').value;
   saveDB();
   closeModal();
-  rSowList();
-  renderCal();
-  rSowStats();
+  if (SOW.day !== nd && !SOW.q) sowGoDay(nd);
+  sowRefresh();
 }
 function sowReady(id) {
   var s = DB.sowing.find(function (x) {
@@ -572,8 +710,7 @@ function sowReadySave(id) {
   logAudit('Sowing ready to stock: ' + s.variety + ' x' + qty);
   saveDB();
   closeModal();
-  rSowList();
-  renderCal();
+  sowRefresh();
 }
 function printSow() {
   var m = document.getElementById('s_m').value;
@@ -581,6 +718,8 @@ function printSow() {
     .filter(function (s) {
       return monthOf(s.date) === m;
     })
+    .sort(sowNewest)
+    .reverse()
     .map(function (s) {
       return [
         s.date,

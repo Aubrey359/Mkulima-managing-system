@@ -7,7 +7,7 @@ var HINTS = {
     'Record direct (walk-in) sales here \u2014 add a new customer on the spot, apply discounts or VAT, and the receipt prints automatically. Use the Order Book tab to search orders, settle credit payments, print receipts again, and flag orders that need follow-up when a worker is away.',
   book: 'Customers who reserve seedlings and pick up later. Track deposits and balances, mark them Ready, then Picked when they collect.',
   inv: 'Everything you have in stock. Add new items and use + In / \u2212 Out to adjust quantities after stock takes or losses.',
-  sow: 'Record what was planted, when, and how much. The calendar shows when each variety will be ready and which customers are coming to pick up.',
+  sow: 'Record what was planted, when, and how much. Use the ‹ › arrows to move a day at a time and fill in records that were forgotten. The calendar shows when each variety will be ready and which customers are coming to pick up.',
   crm: 'Your customer directory: contacts, what they grow, their personal price history, follow-up tasks, and printable statements of what they owe.',
   cat: 'Every seedling variety grouped by crop with its standard price per seedling (KES). Use it at the till, and type a custom price on any sale line when a customer has a special rate.',
   prop: 'For customers who bring their own seeds: record the job, seed source and expiry, fee per seedling, payments, and track Sown to Ready to Collected. Kept separate from your regular customers.',

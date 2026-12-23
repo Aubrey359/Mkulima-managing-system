@@ -2,7 +2,366 @@
  How many seeds were planted per day and per week, who planted them and which crops.
  Seeds = the quantity for entries in seeds; trays × cells for entries in trays with a tray size.
  Entries that cannot be counted as seeds (grams, trays without a size) are listed, not guessed. */
-var SOWA_MODE = 'day';
+// Where the person is looking: one day, one week, and what they are searching for
+var SOW = { day: '', week: '', q: '' };
+function sowL(en, sw) {
+  return LANG === 'sw' ? sw : en;
+}
+// "Tue 15 Dec 2026": the weekday and month in words, so day and month can't be mixed up
+function sowDayName(ds, long) {
+  if (!sowDateOk(ds)) return ds || '—';
+  return utcDay(ds)
+    .toLocaleDateString(LANG === 'sw' ? 'sw-KE' : 'en-GB', {
+      timeZone: 'UTC',
+      weekday: long ? 'long' : 'short',
+      day: 'numeric',
+      month: long ? 'long' : 'short',
+      year: 'numeric'
+    })
+    .replace(',', '');
+}
+// A real date in a sensible year (typing can leave years such as 0026)
+function sowDateOk(ds) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(ds || '')) return false;
+  return +ds.slice(0, 4) >= 2015 && +ds.slice(0, 4) <= 2060 && addDays(ds, 0) === ds;
+}
+function sowAgo(ds) {
+  var n = Math.round((utcDay(today()) - utcDay(ds)) / 86400000);
+  if (!n) return sowL('today', 'leo');
+  if (n === 1) return sowL('yesterday', 'jana');
+  if (n === -1) return sowL('tomorrow', 'kesho');
+  return n > 0
+    ? sowL(n + ' days ago', 'siku ' + n + ' zilizopita')
+    : sowL('in ' + -n + ' days', 'baada ya siku ' + -n);
+}
+function sowNewest(a, b) {
+  return String(b.date || '').localeCompare(String(a.date || ''));
+}
+function sowOn(ds) {
+  return DB.sowing.filter(function (s) {
+    return s.date === ds;
+  });
+}
+function sowSum(list) {
+  return list.reduce(function (a, s) {
+    return a + (sowSeeds(s) || 0);
+  }, 0);
+}
+
+/* ---------- The date on the sowing form ---------- */
+function sowSetDate(ds) {
+  document.getElementById('s_date').value = ds;
+  sowDateShow();
+}
+function sowStepDate(n) {
+  var v = document.getElementById('s_date').value;
+  sowSetDate(sowDateOk(v) ? addDays(v, n) : today());
+}
+// Under the date: the day in words, how long ago it was, and what is already recorded for it
+function sowDateShow() {
+  var el = document.getElementById('s_dinfo');
+  if (!el) return;
+  var ds = document.getElementById('s_date').value;
+  document.getElementById('s_next').disabled = ds >= today();
+  if (!sowDateOk(ds)) {
+    el.innerHTML = '<span class="badge r">' + sowL('Pick a real date', 'Chagua tarehe sahihi') + '</span>';
+    return;
+  }
+  var list = sowOn(ds);
+  el.innerHTML =
+    '<b>' +
+    sowDayName(ds, true) +
+    '</b> <span class="badge ' +
+    (ds === today() ? 'g' : 'a') +
+    '">' +
+    (ds < today() ? sowL('Old record', 'Rekodi ya zamani') + ' · ' : '') +
+    sowAgo(ds) +
+    '</span><br><small>' +
+    (list.length
+      ? sowL('Already recorded for this day: ', 'Tayari imerekodiwa siku hii: ') +
+        list
+          .map(function (s) {
+            return esc(s.variety) + ' (' + num(s.qty).toLocaleString() + ' ' + esc(s.unit) + ')';
+          })
+          .join(', ')
+      : sowL('Nothing recorded for this day yet.', 'Hakuna rekodi ya siku hii bado.')) +
+    '</small>';
+}
+// Fill in a forgotten record: put the form on that day and bring it into view
+function sowAddOn(ds) {
+  if (!document.getElementById('s_date')) return;
+  sowSetDate(ds);
+  var el = document.getElementById('s_date');
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.getElementById('s_var').focus({ preventScroll: true });
+}
+
+/* ---------- Find what was planted: one day at a time, or search every date ---------- */
+function sowDayCard() {
+  return (
+    '<div class="card"><h3><svg class="ic"><use href="#i-search"/></svg> ' +
+    sowL('Find what was planted', 'Tafuta kilichopandwa') +
+    '</h3><input type="search" id="sw_q" oninput="SOW.q=this.value;rSowDay()" value="' +
+    esc(SOW.q) +
+    '" placeholder="' +
+    sowL('Search all dates: crop, person or seed company…', 'Tafuta tarehe zote: zao, mtu au kampuni…') +
+    '"><div id="sw_day"></div></div>'
+  );
+}
+function sowGoDay(ds) {
+  if (!sowDateOk(ds)) return;
+  SOW.day = ds;
+  SOW.q = '';
+  var q = document.getElementById('sw_q');
+  if (q) q.value = '';
+  rSowDay();
+}
+function sowItem(s) {
+  var n = sowSeeds(s);
+  return (
+    '<div class="saItem"><div><b>' +
+    esc(s.variety) +
+    '</b><br><small class="muted">' +
+    num(s.qty).toLocaleString() +
+    ' ' +
+    esc(s.unit) +
+    (s.unit === 'trays' && num(s.cells) ? ' × ' + s.cells + '-cell' : '') +
+    (s.by ? ' · ' + sowL('by ', 'na ') + esc(s.by) : '') +
+    (s.seedCompany ? ' · ' + esc(s.seedCompany) : '') +
+    ' · ' +
+    esc(s.status || '') +
+    (s.ready ? ' · ' + sowL('ready ', 'tayari ') + sowDayName(s.ready) : '') +
+    '</small></div><div class="saAct"><b>' +
+    (n === null ? '?' : n.toLocaleString()) +
+    '</b><button class="btn gray sm" onclick="editSow(\'' +
+    s.id +
+    '\')">' +
+    sowL('Edit', 'Hariri') +
+    '</button><button class="btn red sm" aria-label="Delete" onclick="sowDel(\'' +
+    s.id +
+    '\')">x</button></div></div>'
+  );
+}
+function rSowDay() {
+  var el = document.getElementById('sw_day');
+  if (!el) return;
+  var q = SOW.q.trim().toLowerCase();
+  if (q) {
+    var hits = DB.sowing
+      .filter(function (s) {
+        return (
+          (s.variety + ' ' + (s.by || '') + ' ' + (s.seedCompany || '') + ' ' + (s.notes || ''))
+            .toLowerCase()
+            .indexOf(q) >= 0
+        );
+      })
+      .sort(sowNewest);
+    var h =
+      '<p class="mt"><b>' +
+      hits.length +
+      '</b> ' +
+      sowL(hits.length === 1 ? 'record' : 'records', 'rekodi') +
+      ' · <b>' +
+      sowSum(hits).toLocaleString() +
+      '</b> ' +
+      sowL('seeds in total', 'mbegu jumla') +
+      '</p>';
+    var last = null;
+    hits.slice(0, 100).forEach(function (s) {
+      if (s.date !== last)
+        h +=
+          '<button class="saDate" onclick="sowGoDay(\'' +
+          s.date +
+          '\')">' +
+          sowDayName(s.date) +
+          ' <small>' +
+          (sowDateOk(s.date) ? sowAgo(s.date) : '') +
+          '</small></button>';
+      last = s.date;
+      h += sowItem(s);
+    });
+    if (hits.length > 100)
+      h += '<p class="muted">' + sowL('Showing the newest 100.', 'Zinaonyeshwa 100 mpya.') + '</p>';
+    el.innerHTML = h;
+    return;
+  }
+  var ds = SOW.day,
+    list = sowOn(ds),
+    before = '',
+    after = '';
+  DB.sowing.forEach(function (s) {
+    if (!sowDateOk(s.date)) return;
+    if (s.date < ds && s.date > before) before = s.date;
+    if (s.date > ds && (!after || s.date < after)) after = s.date;
+  });
+  var jump = function (d, label) {
+    return d
+      ? '<button class="btn gray sm" onclick="sowGoDay(\'' +
+          d +
+          '\')">' +
+          label +
+          ' ' +
+          sowDayName(d) +
+          '</button> '
+      : '';
+  };
+  el.innerHTML =
+    '<div class="dayNav mt"><button class="btn gray" id="sw_prev" title="Day before" aria-label="Day before" onclick="sowGoDay(addDays(SOW.day,-1))">‹</button><input type="date" value="' +
+    ds +
+    '" onchange="sowGoDay(this.value)"><button class="btn gray" id="sw_next" title="Day after" aria-label="Day after" onclick="sowGoDay(addDays(SOW.day,1))">›</button><button class="btn amber" onclick="sowGoDay(today())">' +
+    sowL('Today', 'Leo') +
+    '</button></div><div class="dayInfo"><b>' +
+    sowDayName(ds, true) +
+    '</b> <span class="badge ' +
+    (ds === today() ? 'g' : 'a') +
+    '">' +
+    sowAgo(ds) +
+    '</span></div>' +
+    (list.length
+      ? '<p><b>' +
+        sowSum(list).toLocaleString() +
+        '</b> ' +
+        sowL('seeds planted', 'mbegu zilizopandwa') +
+        '</p>' +
+        list.map(sowItem).join('')
+      : '<p class="muted">' +
+        sowL('Nothing recorded for this day.', 'Hakuna rekodi ya siku hii.') +
+        '</p><div class="rowflex">' +
+        jump(before, '‹') +
+        jump(after, '›') +
+        '</div>') +
+    (ds <= today()
+      ? '<div class="mt"><button class="btn sm" onclick="sowAddOn(\'' +
+        ds +
+        '\')"><svg class="ic"><use href="#i-sprout"/></svg> ' +
+        (ds < today()
+          ? sowL('Add a forgotten record for this day', 'Ongeza rekodi iliyosahaulika')
+          : sowL('Record a sowing', 'Rekodi upandaji')) +
+        '</button></div>'
+      : '');
+}
+// Day arrows for the two day pop-ups
+function sowModalNav(fn, ds) {
+  return (
+    '<div class="dayNav"><button class="btn gray" aria-label="Day before" onclick="' +
+    fn +
+    "('" +
+    addDays(ds, -1) +
+    '\')">‹</button><button class="btn gray" aria-label="Day after" onclick="' +
+    fn +
+    "('" +
+    addDays(ds, 1) +
+    '\')">›</button></div>'
+  );
+}
+
+/* ---------- Seeds planted per week: its own card, one week at a time, Monday to Sunday ---------- */
+function sowWeekCard() {
+  return (
+    '<div class="card"><h3><svg class="ic"><use href="#i-chart"/></svg> ' +
+    sowL('Seeds planted per week', 'Mbegu zilizopandwa kwa wiki') +
+    '</h3><div id="sw_week"></div></div>'
+  );
+}
+function sowGoWeek(ds) {
+  SOW.week = sowWeekStart(ds);
+  rSowWeek();
+}
+function sowWeekSum(start) {
+  var end = addDays(start, 6);
+  return sowSum(
+    DB.sowing.filter(function (s) {
+      return s.date >= start && s.date <= end;
+    })
+  );
+}
+function sowSpan(start) {
+  var f = function (d) {
+    return sowDayName(d)
+      .replace(/^\S+ /, '')
+      .replace(/ \d{4}$/, '');
+  };
+  return f(start) + ' – ' + f(addDays(start, 6)) + ' ' + addDays(start, 6).slice(0, 4);
+}
+function rSowWeek() {
+  var el = document.getElementById('sw_week');
+  if (!el) return;
+  var start = SOW.week,
+    now = sowWeekStart(today()),
+    tot = sowWeekSum(start),
+    prev = sowWeekSum(addDays(start, -7)),
+    crops = {},
+    max = 1,
+    days = [];
+  for (var i = 0; i < 7; i++) {
+    var ds = addDays(start, i),
+      list = sowOn(ds),
+      n = sowSum(list);
+    list.forEach(function (s) {
+      var c = (s.variety || '—').trim();
+      if (sowSeeds(s) !== null) crops[c] = (crops[c] || 0) + sowSeeds(s);
+    });
+    max = Math.max(max, n);
+    days.push({ ds: ds, n: n });
+  }
+  var recent = '';
+  for (var w = 0; w < 6; w++) {
+    var ws = addDays(now, -7 * w);
+    recent +=
+      '<button class="saDate' +
+      (ws === start ? ' on' : '') +
+      '" onclick="sowGoWeek(\'' +
+      ws +
+      '\')">' +
+      sowSpan(ws) +
+      ' <b>' +
+      sowWeekSum(ws).toLocaleString() +
+      '</b></button>';
+  }
+  el.innerHTML =
+    '<div class="dayNav"><button class="btn gray" title="Week before" aria-label="Week before" onclick="sowGoWeek(addDays(SOW.week,-7))">‹</button><b class="dayNavT">' +
+    sowSpan(start) +
+    '</b><button class="btn gray" title="Week after" aria-label="Week after" onclick="sowGoWeek(addDays(SOW.week,7))"' +
+    (start >= now ? ' disabled' : '') +
+    '>›</button><button class="btn amber" onclick="sowGoWeek(today())">' +
+    sowL('This week', 'Wiki hii') +
+    '</button></div><p class="mt"><b class="saBig">' +
+    tot.toLocaleString() +
+    '</b> ' +
+    sowL('seeds this week', 'mbegu wiki hii') +
+    ' <small class="muted">· ' +
+    sowL('week before: ', 'wiki iliyopita: ') +
+    prev.toLocaleString() +
+    '</small></p><div class="saBars">' +
+    days
+      .map(function (d) {
+        return (
+          '<button class="saBar" title="' +
+          sowDayName(d.ds) +
+          ': ' +
+          d.n.toLocaleString() +
+          ' seeds" onclick="sowDayDetail(\'' +
+          d.ds +
+          '\')"><span class="saLbl">' +
+          sowDayName(d.ds).replace(/ \d{4}$/, '') +
+          '</span><span class="saTrack"><i style="width:' +
+          Math.max(d.n ? 2 : 0, (d.n / max) * 100).toFixed(1) +
+          '%"></i></span><b>' +
+          d.n.toLocaleString() +
+          '</b></button>'
+        );
+      })
+      .join('') +
+    '</div><div class="grid c2 mt"><div><h4 class="saH">' +
+    sowL('Crops this week', 'Mazao wiki hii') +
+    '</h4>' +
+    sowBars(crops, 0) +
+    '</div><div><h4 class="saH">' +
+    sowL('Last 6 weeks', 'Wiki 6 zilizopita') +
+    '</h4>' +
+    recent +
+    '</div></div>';
+}
 function sowSeeds(s) {
   var q = num(s.qty);
   if (s.unit === 'seeds') return q;
@@ -17,11 +376,12 @@ function sowShort(n) {
 }
 function sowStatsCard() {
   return (
-    '<div class="card"><h3><svg class="ic"><use href="#i-chart"/></svg> Seeds planted</h3>' +
+    '<div class="card"><h3><svg class="ic"><use href="#i-chart"/></svg> ' +
+    sowL('Seeds planted per month', 'Mbegu zilizopandwa kwa mwezi') +
+    '</h3>' +
     '<div class="saTools"><button class="btn gray sm" onclick="shiftMonth(\'sa_m\',-1,rSowStats)">‹</button><input type="month" id="sa_m" value="' +
     today().slice(0, 7) +
-    '" onchange="rSowStats()"><button class="btn gray sm" onclick="shiftMonth(\'sa_m\',1,rSowStats)">›</button>' +
-    '<span class="saSeg"><button id="sa_day" onclick="SOWA_MODE=\'day\';rSowStats()">By day</button><button id="sa_week" onclick="SOWA_MODE=\'week\';rSowStats()">By week</button></span></div>' +
+    '" onchange="rSowStats()"><button class="btn gray sm" onclick="shiftMonth(\'sa_m\',1,rSowStats)">›</button></div>' +
     '<div id="sa_body"></div></div>'
   );
 }
@@ -58,15 +418,13 @@ function rSowStats() {
   if (!el) return;
   var m = document.getElementById('sa_m').value || today().slice(0, 7);
   var d = sowMonthData(m);
-  document.getElementById('sa_day').className = SOWA_MODE === 'day' ? 'on' : '';
-  document.getElementById('sa_week').className = SOWA_MODE === 'week' ? 'on' : '';
   var dayKeys = Object.keys(d.days).filter(function (k) {
     return d.days[k] > 0;
   });
   var best = dayKeys.reduce(function (b, k) {
     return !b || d.days[k] > d.days[b] ? k : b;
   }, '');
-  var wk = sowWeeks(m, d.days);
+  var wk = sowWeeks(m);
   var thisWeek = wk.find(function (w) {
     return w.start === sowWeekStart(today());
   });
@@ -89,7 +447,7 @@ function rSowStats() {
         '</small>'
       : '—</b>') +
     '</div></div>';
-  h += SOWA_MODE === 'day' ? sowDayCal(m, d.days, wk) : sowWeekBars(wk);
+  h += sowDayCal(m, d.days, wk);
   h +=
     '<div class="grid c2 mt"><div><h4 class="saH">Who planted</h4>' +
     sowBars(d.who, 0) +
@@ -117,22 +475,20 @@ function rSowStats() {
       '). Edit them in the list below to add the tray size, or change the unit to seeds.</p>';
   el.innerHTML = h;
 }
-// Weeks (Monday to Sunday) that touch the month, with the month's seeds in each
-function sowWeeks(m, days) {
+// Weeks (Monday to Sunday) that touch the month, each with its whole total even when it starts
+// or ends in another month
+function sowWeeks(m) {
   var first = m + '-01',
     y = +m.slice(0, 4),
     mo = +m.slice(5, 7);
   var last = m + '-' + String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, '0');
   var out = [];
   for (var w = sowWeekStart(first); w <= last; w = addDays(w, 7)) {
-    var tot = 0,
-      list = [];
+    var list = [];
     for (var i = 0; i < 7; i++) {
-      var ds = addDays(w, i);
-      list.push(ds);
-      if (monthOf(ds) === m) tot += days[ds] || 0;
+      list.push(addDays(w, i));
     }
-    out.push({ start: w, end: addDays(w, 6), days: list, total: tot });
+    out.push({ start: w, end: addDays(w, 6), days: list, total: sowWeekSum(w) });
   }
   return out;
 }
@@ -189,17 +545,6 @@ function sowDayCal(m, days, wk) {
     '</div><div class="saKey">Fewer <i class="saDay l1"></i><i class="saDay l2"></i><i class="saDay l3"></i><i class="saDay l4"></i><i class="saDay l5"></i> More &nbsp;·&nbsp; tap a day to see what was planted</div>'
   );
 }
-function sowWeekBars(wk) {
-  var o = {},
-    order = [];
-  wk.forEach(function (w) {
-    var k =
-      +w.start.slice(8) + '/' + +w.start.slice(5, 7) + ' – ' + +w.end.slice(8) + '/' + +w.end.slice(5, 7);
-    o[k] = w.total;
-    order.push(k);
-  });
-  return '<div class="mt">' + sowBars(o, 0, order) + '</div>';
-}
 // Horizontal bars, one series: label, bar, value. limit > 0 keeps the biggest N.
 function sowBars(map, limit, order) {
   var keys =
@@ -240,41 +585,30 @@ function sowBars(map, limit, order) {
   );
 }
 function sowDayDetail(ds) {
-  var list = DB.sowing.filter(function (s) {
-    return s.date === ds;
-  });
-  var tot = list.reduce(function (a, s) {
-    return a + (sowSeeds(s) || 0);
-  }, 0);
+  var list = sowOn(ds);
   openModal(
-    '<h3><svg class="ic"><use href="#i-sprout"/></svg> Planted on ' +
-      ds +
+    sowModalNav('sowDayDetail', ds) +
+      '<h3><svg class="ic"><use href="#i-sprout"/></svg> ' +
+      sowDayName(ds, true) +
       '</h3><p style="margin:4px 0 10px"><b>' +
-      tot.toLocaleString() +
-      '</b> seeds</p>' +
+      sowSum(list).toLocaleString() +
+      '</b> ' +
+      sowL('seeds', 'mbegu') +
+      '</p>' +
       (list.length
-        ? '<div class="saBars">' +
-          list
-            .map(function (s) {
-              var n = sowSeeds(s);
-              return (
-                '<div class="saItem"><div><b>' +
-                esc(s.variety) +
-                '</b><br><small class="muted">' +
-                num(s.qty).toLocaleString() +
-                ' ' +
-                s.unit +
-                (s.unit === 'trays' && num(s.cells) ? ' × ' + s.cells + '-cell' : '') +
-                (s.by ? ' · by ' + esc(s.by) : '') +
-                '</small></div><b>' +
-                (n === null ? '?' : n.toLocaleString()) +
-                '</b></div>'
-              );
-            })
-            .join('') +
-          '</div>'
-        : '<p class="muted">Nothing planted this day.</p>') +
-      '<div class="mt"><button class="btn gray" onclick="closeModal()">' +
+        ? list.map(sowItem).join('')
+        : '<p class="muted">' +
+          sowL('Nothing planted this day.', 'Hakuna kilichopandwa siku hii.') +
+          '</p>') +
+      '<div class="mt rowflex">' +
+      (ds <= today()
+        ? '<button class="btn sm" onclick="closeModal();sowAddOn(\'' +
+          ds +
+          '\')">' +
+          sowL('Add a record for this day', 'Ongeza rekodi ya siku hii') +
+          '</button>'
+        : '') +
+      '<button class="btn gray" onclick="closeModal()">' +
       t('close') +
       '</button></div>'
   );

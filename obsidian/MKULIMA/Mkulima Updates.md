@@ -2,19 +2,33 @@
 tags:
   - mkulima
   - changelog
-updated: 2026-12-11
+updated: 2026-12-23
 ---
 
 # Mkulima Updates
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 
-## 2026-12-10: Propagation receipt, propagation in reports (on the working branch, not live yet)
+## 2026-12-23: Sowing Book, find and fill in old records (waiting to be merged)
+- **‹ › day arrows** on the planting date, on **Find what was planted** and in the day pop-ups, plus a **Today** button. The date is also written in words (Tuesday 15 December 2026, 8 days ago), so day and month can't be mixed up.
+- **Forgotten records:** the form shows an "Old record" badge and what is already recorded for that day. After saving, every list moves to that day and month, so the record is on screen.
+- **Find what was planted:** one day at a time, or search every date by crop, person or seed company.
+- **Seeds planted per week** is its own card: one week at a time, Monday to Sunday, with arrows, crops and the last 6 weeks. Weeks that cross two months now count all seven days.
+- **Fixed:** the form stayed filled in after Save, so a second tap saved everything twice (it happened for 15 December). It now empties, and asks before saving an identical record.
+- **Fixed:** a sync moved the page back to the current day and month while someone was looking at an old one.
+- **Fixed:** a zero quantity, an impossible date (year 0026) or a ready date before planting is refused, and nothing is half saved. Deleting a sowing asks first and is in the audit trail.
+- Branch `feat/sowing-days`. Test: `tests/sowing-days.e2e.js`.
+
+## 2026-12-23: Full browser storage (waiting to be merged, pull request 2)
+- One computer had an empty menu and sales stopped being saved after 17 December, because the browser's storage was full of daily copies. The copies are gone, a full browser no longer stops the app, and a stuck browser repairs itself before it uploads.
+- Branch `fix/browser-storage-full`. Test: `tests/storage-full.e2e.js`.
+
+## 2026-12-10: Propagation receipt, propagation in reports (live)
 - **One propagation receipt per visit:** when a client brings several varieties, the receipt lists every variety (job number, seed source, seedlings, fee, paid, balance, status) with totals. Jobs saved before this change are grouped by client and date received.
 - After saving a propagation job the app offers to print its receipt.
 - **Reports:** the daily summary has a **Propagation** line (Cash / M-Pesa / Bank) counted in **Total cash received**. The monthly sales report lists the month's propagation payments and ends with sales + propagation received.
 - Daily summary labels fixed: "Total cash received" and "Credit paid" (they read "Receive paymentd Total").
-- Commit `57566d1` on `claude/gallant-faraday-xztxsm`; waiting for approval to merge into `main`.
+- Merged into `main` (commit `57566d1`).
 
 ## 2026-12-09: Sales, SeedPro, Sowing, stock clean-up, auto log out (live)
 - **Dashboard is Loise's only.** Sales and the Sowing Team open their own first page instead.
