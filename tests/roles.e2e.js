@@ -164,6 +164,15 @@ const WRITE = {
   assert.equal(await p.evaluate(() => CUR), 'sales', 'a page it does not have opens Sales instead');
   await p.evaluate(() => ((TAB.sales = 1), (OBF.mode = 'all'), go('sales')));
   assert.equal(await p.locator('#ob_tbl button[onclick^="delOrder"]').count(), 0, 'no deleting receipts');
+  assert(
+    /2 orders/.test(await p.innerText('#ob_tbl')) &&
+      !/Total:|paid KES|owed/.test(await p.innerText('#ob_tbl'))
+  );
+  await p.evaluate(() => ((OBF.month = '2026-12'), obMode('month')));
+  assert(
+    /1 sale/.test(await p.innerText('#ob_days')) && !/50/.test(await p.innerText('#ob_days')),
+    'days show counts, not money'
+  );
   assert(await p.evaluate(() => getReminders().every((r) => hasPage(r.go))));
   await p.done();
   console.log('sales OK');

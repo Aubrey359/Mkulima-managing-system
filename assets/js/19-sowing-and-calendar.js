@@ -31,7 +31,13 @@ function rSow() {
     '<div><label><svg class="ic"><use href="#i-users"/></svg> Sown by</label><input id="s_by" list="s_by_dl" placeholder="Name of who planted">' +
     afDatalist('sower', 's_by_dl') +
     '</div>' +
-    '<div style="grid-column:1/-1"><label>Products to sow</label><div class="tw"><table><tr><th style="width:34%">Product / variety</th><th>Qty</th><th>Unit</th><th>Tray size</th><th>Expected ready</th><th></th></tr><tbody id="s_items"></tbody></table></div><div class="mt"><button class="btn gray sm" type="button" onclick="sAddItemRow()">+ Product</button></div></div></div>' +
+    '<div style="grid-column:1/-1"><label>Products to sow</label><div class="tw"><table><tr><th style="width:34%">Product / variety</th><th>Qty</th><th>Unit</th><th>Tray size</th><th>Expected ready</th><th></th></tr><tbody id="s_items"></tbody></table></div><datalist id="s_names_dl">' +
+    sowNames()
+      .map(function (o) {
+        return '<option value="' + esc(o.name) + '">';
+      })
+      .join('') +
+    '</datalist><div class="mt"><button class="btn gray sm" type="button" onclick="sAddItemRow()">+ Product</button></div></div></div>' +
     '<div class="frow"><div><label><svg class="ic"><use href="#i-building"/></svg> Seed Company</label><input id="s_company" list="s_company_dl" placeholder="e.g. Simlaw, Kenya Seed…">' +
     afDatalist('seedcompany', 's_company_dl') +
     '</div>' +
@@ -95,9 +101,11 @@ function sAddItemRow() {
         return '<option value="' + i.id + '">' + esc(invLabel(i)) + '</option>';
       })
       .join('') +
-    '</select><button type="button" class="btn gray sm" title="Search products" onclick="sFind(this)"><svg class="ic"><use href="#i-search"/></svg></button></div><input class="si_custom" ' +
+    '</select><button type="button" class="btn gray sm" title="Search" onclick="sFind(this)"><svg class="ic"><use href="#i-search"/></svg> ' +
+    sowL('Search', 'Tafuta') +
+    '</button></div><input class="si_custom" ' +
     (first ? 'id="s_var2" ' : '') +
-    'placeholder="custom variety" style="margin-top:4px;width:100%"></td>' +
+    'placeholder="or type the name" list="s_names_dl" onchange="sowFill(this.closest(\'tr\'))" style="margin-top:4px;width:100%"></td>' +
     '<td><input type="number" class="si_qty" ' +
     (first ? 'id="s_qty" ' : '') +
     'value="0" style="width:70px"></td>' +
@@ -120,15 +128,6 @@ function sUnitToggle(sel) {
   var c = sel.closest('tr').querySelector('.si_cells');
   if (c) c.style.visibility = sel.value === 'trays' ? 'visible' : 'hidden';
 }
-function sFind(btn) {
-  var tr = btn.closest('tr');
-  pickProduct(function (v) {
-    var sel = tr.querySelector('.si_var');
-    if (!sel) return;
-    sel.value = v;
-    sItemAuto(sel);
-  });
-}
 function sItemAuto(sel) {
   var tr = sel.closest('tr');
   var it = DB.inv.find(function (x) {
@@ -136,7 +135,8 @@ function sItemAuto(sel) {
   });
   if (it && tr) {
     var c = tr.querySelector('.si_custom');
-    if (c && !c.value) c.value = invLabel(it);
+    if (c) c.value = invLabel(it);
+    sowFill(tr);
   }
 }
 function saveSow() {

@@ -527,6 +527,10 @@ function obIn(o) {
   if (OBF.mode === 'month') return monthOf(o.date) === OBF.month;
   return true;
 }
+// The Sales sign-in sees how many sales there were, not what they add up to
+function obMoney() {
+  return role() !== 'sales';
+}
 function obTitle() {
   return OBF.mode === 'day'
     ? sowDayName(OBF.day, true)
@@ -634,9 +638,9 @@ function obDays() {
         '</b><span>' +
         per[k].n +
         (per[k].n === 1 ? ' sale' : ' sales') +
-        '</span><span>' +
-        Math.round(per[k].tot).toLocaleString('en-KE') +
-        '</span></button>'
+        '</span>' +
+        (obMoney() ? '<span>' + Math.round(per[k].tot).toLocaleString('en-KE') + '</span>' : '') +
+        '</button>'
       );
     })
     .join('');
@@ -766,15 +770,18 @@ function renderOBTable() {
       ],
       rows
     ) +
-    '<div class="mt rowflex" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span><b>' +
-    t('total') +
-    ': ' +
-    fmt(total) +
-    '</b> (' +
-    list.length +
-    ' orders) · paid ' +
-    fmt(sum('paid')) +
-    (owed > 0 ? ' · <b class="low">owed ' + fmt(owed) + '</b>' : '') +
+    '<div class="mt rowflex" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span>' +
+    (obMoney()
+      ? '<b>' +
+        t('total') +
+        ': ' +
+        fmt(total) +
+        '</b> (' +
+        list.length +
+        ' orders) · paid ' +
+        fmt(sum('paid')) +
+        (owed > 0 ? ' · <b class="low">owed ' + fmt(owed) + '</b>' : '')
+      : '<b>' + list.length + (list.length === 1 ? ' order' : ' orders') + '</b>') +
     '</span><span class="rowflex" style="gap:6px"><button class="btn gray sm" onclick="changeOBPage(-1)" ' +
     (OB_PAGE <= 1 ? 'disabled' : '') +
     '>‹ Prev</button><span style="font-size:12px">Page ' +
@@ -1014,9 +1021,7 @@ function printOrderBook() {
         rows
       ) +
       '<h3 class="right">' +
-      t('total') +
-      ': ' +
-      fmt(tot) +
+      (obMoney() ? t('total') + ': ' + fmt(tot) : list.length + (list.length === 1 ? ' order' : ' orders')) +
       '</h3>'
   );
 }

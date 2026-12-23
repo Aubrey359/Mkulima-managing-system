@@ -48,6 +48,141 @@ function sowSum(list) {
   }, 0);
 }
 
+// The name to count a crop under: "KILIMO" and "Kilimo" are one line, under the first spelling met
+function sowCrop(map, name) {
+  var n = String(name || '—').trim(),
+    k = n.toLowerCase();
+  return (
+    Object.keys(map).find(function (x) {
+      return x.toLowerCase() === k;
+    }) || n
+  );
+}
+
+/* ---------- Search and autofill: everything sown before, in stock or in the catalogue ---------- */
+function sowNames() {
+  var seen = {},
+    out = [];
+  var add = function (name, o) {
+    var k = String(name || '')
+      .trim()
+      .toLowerCase();
+    if (!k) return;
+    if (seen[k]) {
+      for (var f in o) if (seen[k][f] === undefined) seen[k][f] = o[f];
+      return;
+    }
+    seen[k] = o;
+    o.name = String(name).trim();
+    out.push(o);
+  };
+  // Newest first; on one day the record added last comes first
+  DB.sowing
+    .slice()
+    .reverse()
+    .sort(sowNewest)
+    .forEach(function (s) {
+      add(s.variety, { last: s });
+    });
+  DB.inv.forEach(function (i) {
+    if (i.cat === 'Seeds' || i.cat === 'Seedlings') add(invLabel(i), { inv: i });
+  });
+  DB.cat.forEach(function (c) {
+    if (!isManure(c.name)) add(catLabel(c), { cat: c });
+  });
+  return out;
+}
+var SOWP = { tr: null, list: [] };
+function sFind(btn) {
+  SOWP.tr = btn.closest('tr');
+  openModal(
+    '<h3><svg class="ic"><use href="#i-search"/></svg> ' +
+      sowL('Find a crop to sow', 'Tafuta zao la kupanda') +
+      '</h3><input id="sp_q" type="search" autocomplete="off" placeholder="' +
+      sowL('Type a crop or variety…', 'Andika zao au aina…') +
+      '" oninput="sowPickList()"><div id="sp_res" style="max-height:52vh;overflow:auto;margin-top:8px"></div>'
+  );
+  sowPickList();
+  document.getElementById('sp_q').focus();
+}
+function sowPickList() {
+  var q = document.getElementById('sp_q').value.trim();
+  SOWP.list = sowNames().filter(function (o) {
+    return o.name.toLowerCase().indexOf(q.toLowerCase()) >= 0;
+  });
+  document.getElementById('sp_res').innerHTML =
+    SOWP.list
+      .map(function (o, n) {
+        return (
+          '<div class="ppRow" onclick="sowPick(' +
+          n +
+          ')"><b>' +
+          esc(o.name) +
+          '</b><br><small>' +
+          (o.last
+            ? sowL('Last sown ', 'Ilipandwa mwisho ') +
+              sowDayName(o.last.date) +
+              ' · ' +
+              num(o.last.qty).toLocaleString() +
+              ' ' +
+              esc(o.last.unit)
+            : o.inv
+              ? sowL('In stock', 'Ipo stoo')
+              : sowL('In the catalogue', 'Ipo kwenye katalogi')) +
+          '</small></div>'
+        );
+      })
+      .join('') +
+    (q &&
+    !SOWP.list.some(function (o) {
+      return o.name.toLowerCase() === q.toLowerCase();
+    })
+      ? '<div class="ppRow" onclick="sowPick(-1)"><b>+ “' +
+        esc(q) +
+        '”</b><br><small>' +
+        sowL('Use this new name', 'Tumia jina hili jipya') +
+        '</small></div>'
+      : '');
+}
+function sowPick(n) {
+  var name = n < 0 ? document.getElementById('sp_q').value.trim() : SOWP.list[n].name;
+  closeModal();
+  if (!SOWP.tr || !SOWP.tr.isConnected) return;
+  SOWP.tr.querySelector('.si_custom').value = name;
+  sowFill(SOWP.tr);
+  SOWP.tr.querySelector('.si_qty').focus();
+}
+// Fill the row from what is already listed under that name. The quantity is always typed.
+function sowFill(tr) {
+  var k = tr.querySelector('.si_custom').value.trim().toLowerCase(),
+    o = sowNames().find(function (x) {
+      return x.name.toLowerCase() === k;
+    });
+  tr.querySelector('.si_var').value = o && o.inv ? o.inv.id : '';
+  // A ready date filled in for another crop does not stay behind
+  var auto = tr.querySelector('.si_ready');
+  if (auto.dataset.auto && auto.value === auto.dataset.auto) auto.value = '';
+  auto.dataset.auto = '';
+  auto.dataset.days = '';
+  if (!o) return;
+  var last = o.last,
+    unit = tr.querySelector('.si_unit'),
+    ready = tr.querySelector('.si_ready'),
+    planted = document.getElementById('s_date').value;
+  if (last) {
+    unit.value = last.unit;
+    tr.querySelector('.si_cells').value = num(last.cells) || '';
+    sUnitToggle(unit);
+    var co = document.getElementById('s_company');
+    if (co && !co.value && last.seedCompany) co.value = last.seedCompany;
+  }
+  // Days to be ready, when Loise has entered them in the catalogue
+  if (!ready.value && o.cat && num(o.cat.days) > 0 && sowDateOk(planted)) {
+    ready.value = ready.dataset.auto = addDays(planted, num(o.cat.days));
+    ready.dataset.days = num(o.cat.days);
+  }
+}
+
 /* ---------- The date on the sowing form ---------- */
 function sowSetDate(ds) {
   document.getElementById('s_date').value = ds;
@@ -63,6 +198,12 @@ function sowDateShow() {
   if (!el) return;
   var ds = document.getElementById('s_date').value;
   document.getElementById('s_next').disabled = ds >= today();
+  // Ready dates that were worked out from the planting date move with it
+  if (sowDateOk(ds))
+    document.querySelectorAll('#s_items .si_ready').forEach(function (r) {
+      if (r.dataset.days && r.value === r.dataset.auto)
+        r.value = r.dataset.auto = addDays(ds, num(r.dataset.days));
+    });
   if (!sowDateOk(ds)) {
     el.innerHTML = '<span class="badge r">' + sowL('Pick a real date', 'Chagua tarehe sahihi') + '</span>';
     return;
@@ -298,7 +439,7 @@ function rSowWeek() {
       list = sowOn(ds),
       n = sowSum(list);
     list.forEach(function (s) {
-      var c = (s.variety || '—').trim();
+      var c = sowCrop(crops, s.variety);
       if (sowSeeds(s) !== null) crops[c] = (crops[c] || 0) + sowSeeds(s);
     });
     max = Math.max(max, n);
@@ -408,7 +549,7 @@ function sowMonthData(m) {
     days[s.date] = (days[s.date] || 0) + n;
     var w = (s.by || '').trim() || 'Not recorded';
     who[w] = (who[w] || 0) + n;
-    var c = (s.variety || '—').trim();
+    var c = sowCrop(crops, s.variety);
     crops[c] = (crops[c] || 0) + n;
   });
   return { days: days, who: who, crops: crops, odd: odd, total: total };
@@ -451,8 +592,10 @@ function rSowStats() {
   h +=
     '<div class="grid c2 mt"><div><h4 class="saH">Who planted</h4>' +
     sowBars(d.who, 0) +
-    '</div><div><h4 class="saH">Crops planted</h4>' +
-    sowBars(d.crops, 8) +
+    '</div><div><h4 class="saH">Crops planted (' +
+    Object.keys(d.crops).length +
+    ')</h4>' +
+    sowBars(d.crops, 0) +
     '</div></div>';
   if (d.odd.length)
     h +=

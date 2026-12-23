@@ -182,6 +182,68 @@ const PAGE = 'file://' + path.resolve(__dirname, '..', 'index.html');
       7
     );
 
+    // 8b. Every crop is listed (not only the biggest), and spellings that differ in capitals are one
+    await p.evaluate(() => {
+      window.keepSow = DB.sowing.slice();
+      for (let i = 0; i < 20; i++)
+        DB.sowing.push({
+          id: 'z' + i,
+          date: '2026-12-10',
+          variety: 'Crop ' + i,
+          qty: 5,
+          unit: 'seeds',
+          status: 'Growing'
+        });
+      DB.sowing.push({
+        id: 'zz',
+        date: '2026-12-10',
+        variety: 'CROP 3',
+        qty: 5,
+        unit: 'trays',
+        cells: 200,
+        seedCompany: 'Simlaw',
+        status: 'Growing'
+      });
+      DB.cat.push({ id: 'cc', group: 'Melon', name: 'Rare One', price: 1, days: 21 });
+      document.getElementById('sa_m').value = '2026-12';
+      sowRefresh();
+    });
+    const month = await text('#sa_body');
+    for (let i = 0; i < 20; i++)
+      assert(new RegExp('Crop ' + i + '\\b', 'i').test(month), 'Crop ' + i + ' is listed');
+    assert.equal((month.match(/crop 3\b/gi) || []).length, 1);
+    // 8c. Search fills the row from what is already listed
+    await p.evaluate(() => sowSetDate('2026-12-10'));
+    await p.click('#s_items button:has-text("Search")');
+    await p.fill('#sp_q', 'crop 3');
+    await p.click('#sp_res .ppRow');
+    const row = () =>
+      p.evaluate(() =>
+        ['.si_custom', '.si_unit', '.si_cells', '.si_ready'].map(
+          (q) => document.querySelector('#s_items ' + q).value
+        )
+      );
+    assert.deepEqual(await row(), ['CROP 3', 'trays', '200', '']);
+    assert.equal(await val('#s_company'), 'Simlaw');
+    await p.click('#s_items button:has-text("Search")');
+    await p.fill('#sp_q', 'rare');
+    await p.click('#sp_res .ppRow');
+    assert.equal((await row())[3], '2026-12-31', 'a catalogue crop fills its ready date');
+    assert(/Rare One/.test((await row())[0]));
+    await p.evaluate(() => sowSetDate('2026-12-09'));
+    assert.equal((await row())[3], '2026-12-30', 'and it moves with the planting date');
+    await p.click('#s_items button:has-text("Search")');
+    await p.fill('#sp_q', 'Brand new');
+    await p.click('#sp_res .ppRow:has-text("Brand new")');
+    assert.equal((await row())[0], 'Brand new');
+    assert.equal((await row())[3], '', 'the ready date of the other crop does not stay');
+    await p.evaluate(() => {
+      DB.sowing = window.keepSow;
+      DB.cat = DB.cat.filter((c) => c.id !== 'cc');
+      saveDB();
+      go('sow');
+    });
+
     // 9. Pop-up arrows, and deleting asks first
     await p.evaluate(() => sowDayDetail('2026-12-15'));
     await p.click('#modalBox button[aria-label="Day before"]');
