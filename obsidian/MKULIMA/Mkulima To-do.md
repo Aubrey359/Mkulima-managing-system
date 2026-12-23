@@ -16,6 +16,8 @@ Back to [[Mkulima]].
 - [ ] Replace the Supabase token in GitHub (`SUPABASE_ACCESS_TOKEN`). The "Keep Supabase awake" job fails with error 401.
 
 ## Data
+- [ ] Four delivered bookings still show a balance: Cynthia Chepkorir 8,800, Grace (Ruiru Bypass) 3,000, Eston Muya 1,300, Isaac Kamau 1,000. If they paid, use **Receive balance**.
+- [ ] Loise's expense list (KES 2,089,396 without Mariira Farm) has no month on it, so its amounts are not entered yet.
 - [ ] **15 December sowings are saved twice** (Kilimo 18,000, Pretoria 9,000, Faida 3,000, Sweet Georgia 1,800). Delete one of each if they were planted once.
 - [ ] Finish filling in forgotten sowings. The team had reached 17 December when this was written (23 December).
 - [ ] Martin Njoroge's KES 600 deposit is in income 13 times (18 December). Shadrack Waithaka is a customer 11 times.
@@ -29,9 +31,9 @@ Back to [[Mkulima]].
 
 ## Bugs
 - [ ] Local data grows with every sale. Move it from localStorage to IndexedDB in the coming months, before it nears the 5 MB limit.
-- [ ] **Booking deposits are always recorded as Cash**, even when paid by M-Pesa (`assets/js/17-bookings.js`).
+- [x] Booking deposits were always recorded as Cash. Fixed 2026-12-23 (waiting to be merged).
 - [ ] **Part-paid sales are labelled "Credit"** for money actually received in Cash or M-Pesa (`assets/js/15-sales.js`).
-- [ ] **Picking up a booking doesn't record the balance** the customer still owes.
+- [x] Picking up a booking didn't record the balance. Fixed 2026-12-23 (waiting to be merged).
 - [x] `tests/offline.e2e.js` failed because it looked for an old cache name. Fixed 2026-12-09.
 - [x] The restore check in `tests/forms.e2e.js` failed now and then because it read the page before the reload finished. Restore itself works. Fixed 2026-12-08.
 - [x] Deleting a receipt left its payments in income. Fixed 2026-12-08.

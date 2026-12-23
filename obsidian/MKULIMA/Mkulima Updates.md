@@ -9,6 +9,14 @@ updated: 2026-12-23
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 
+## 2026-12-23: Booking balances, sales by day, weekly expenses (waiting to be merged)
+- **Bookings:** Delivered or Picked with a balance asks **what the customer paid** and records it in Income. Anything left stays owed (**Receive balance**, and a **Balance not paid** filter). Stock can't go out twice, and a handover can be undone.
+- **Deleting a booking** asks whether its money should leave Income. Before, the deposit always stayed, which is how Martin Njoroge's repeats were left behind.
+- **Order book:** Today / Yesterday / This week / This month / All dates, ‹ › arrows, and a strip of days with sales to tap. Shows paid and owed totals.
+- **Attendance:** time in starts at 08:00 and sign out at 16:00.
+- **Weekly expenses** (Accounting, Loise only): one sheet per week with 16 categories; any week can be corrected later. Expenses by category on the page and in the report.
+- Branch `feat/bookings-balance-expenses`. Test: `tests/money.e2e.js`.
+
 ## 2026-12-23: Sowing Book, find and fill in old records (live)
 - **‹ › day arrows** on the planting date, on **Find what was planted** and in the day pop-ups, plus a **Today** button. The date is also written in words (Tuesday 15 December 2026, 8 days ago), so day and month can't be mixed up.
 - **Forgotten records:** the form shows an "Old record" badge and what is already recorded for that day. After saving, every list moves to that day and month, so the record is on screen.
