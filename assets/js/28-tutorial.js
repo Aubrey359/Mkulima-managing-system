@@ -408,7 +408,8 @@ var tI = 0,
 function tutList() {
   var r = session ? session.role : 'loise';
   return TUT.filter(function (s) {
-    return s.roles.indexOf(r) >= 0;
+    // Steps about a page follow the pages the person has; the general ones are for everyone
+    return s.tab ? ROLES[r].nav.indexOf(s.tab) >= 0 : r !== 'sowing' || s.roles.indexOf(r) >= 0;
   });
 }
 function startTut() {

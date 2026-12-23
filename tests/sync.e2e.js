@@ -479,7 +479,9 @@ async function handle(route, dev) {
   await A.waitForTimeout(200);
   assert.deepEqual(await q(A, () => [...document.querySelectorAll('#cp_r option')].map((o) => o.value)), [
     'loise',
+    'management',
     'sales',
+    'inventory',
     'sowing'
   ]);
   await A.selectOption('#cp_r', 'sales');

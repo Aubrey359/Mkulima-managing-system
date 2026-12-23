@@ -104,7 +104,7 @@ function rDash() {
     t('chart') +
     (isLoise() ? ' — Income vs Expenses' : ' — Income') +
     '</h3><canvas id="ch1" height="120"></canvas></div>' +
-    (isLoise()
+    (isBoss()
       ? '<div class="card"><h3><svg class="ic"><use href="#i-trophy"/></svg> Top Selling Items (' +
         m +
         ')</h3><canvas id="ch2" height="120"></canvas></div>'
@@ -277,7 +277,7 @@ function drawCharts() {
     })
     .slice(0, 6);
   var c2 = document.getElementById('ch2');
-  if (c2 && isLoise())
+  if (c2 && isBoss())
     CHARTS.push(
       new Chart(c2, {
         type: 'doughnut',

@@ -1,5 +1,12 @@
 /* ================= LOGIN ================= */
-var ROLE_IC = { loise: 'crown', sales: 'receipt', sowing: 'sprout' };
+var ROLE_IC = { loise: 'crown', management: 'shield', sales: 'receipt', inventory: 'box', sowing: 'sprout' };
+var ROLE_USER = {
+  loise: 'Loise',
+  management: 'Management',
+  sales: 'Sales Team',
+  inventory: 'Inventory Team',
+  sowing: 'Sowing Team'
+};
 function buildLogin() {
   var h = '';
   Object.keys(ROLES).forEach(function (r) {
@@ -17,7 +24,7 @@ function buildLogin() {
 }
 var pendingRole = null;
 function sessFor(r) {
-  return { role: r, u: r === 'loise' ? 'Loise' : r === 'sales' ? 'Sales Team' : 'Sowing Team' };
+  return { role: r, u: ROLE_USER[r] };
 }
 function pickRole(r) {
   pendingRole = r;

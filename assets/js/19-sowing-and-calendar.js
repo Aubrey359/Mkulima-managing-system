@@ -17,7 +17,7 @@ function rSow() {
   if (!had) SOW = { day: today(), week: sowWeekStart(today()), q: '' };
   var h =
     hint('sow') +
-    (role() === 'sowing' ? remCardHTML() : '') +
+    (!hasPage('dash') ? remCardHTML() : '') +
     '<div class="card" data-draft="1"><h3>' +
     t('add') +
     ' — ' +
@@ -498,7 +498,7 @@ function dayInfo(ds) {
         })
         .join('')
     : '<div class="empty">Nothing scheduled on this day.</div>';
-  if (role() !== 'sowing') {
+  if (hasPage('sales')) {
     var os = DB.orders.filter(function (o) {
       return o.date === ds;
     });

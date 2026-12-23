@@ -8,7 +8,9 @@ var SB_URL = 'https://mjatmntwndeokmfqxhft.supabase.co',
   SB_KEY = 'sb_publishable_gAvM3mxq1HaiuUhgWgKuyA_GpAZDLOn';
 var ROLE_EMAIL = {
   loise: 'loise@mkulima.example.com',
+  management: 'management@mkulima.example.com',
   sales: 'sales@mkulima.example.com',
+  inventory: 'inventory@mkulima.example.com',
   sowing: 'sowing@mkulima.example.com'
 };
 var SYNC_COLLS = [
@@ -143,6 +145,8 @@ function syncWritable(coll, r) {
   return (
     r === 'loise' ||
     r === 'sales' ||
+    (r === 'management' && coll !== 'exp') ||
+    (r === 'inventory' && ['inv', 'sowing', 'audit'].indexOf(coll) >= 0) ||
     (r === 'sowing' && ['sowing', 'audit', 'prop', 'cust', 'income'].indexOf(coll) >= 0)
   );
 }
@@ -151,9 +155,10 @@ function syncReadable(coll, r) {
   r = r || role();
   if (r === 'loise') return true;
   if (coll === 'exp') return false;
+  if (r === 'inventory') return ['inv', 'cat', 'sowing', 'bookings', '_meta'].indexOf(coll) >= 0;
   if (r === 'sowing')
     return ['sowing', 'inv', 'cat', 'bookings', 'prop', 'cust', 'income', '_meta'].indexOf(coll) >= 0;
-  return r === 'sales';
+  return r === 'sales' || r === 'management';
 }
 function syncPurgeExpenses() {
   if (isLoise() || !(DB.exp || []).length) return;
@@ -604,7 +609,8 @@ function numTake(prefix) {
 function numRefill(prefixes) {
   if (!SB || !session || !SYNC.started) return;
   // The Sowing Team only numbers propagation jobs
-  var allowed = role() === 'sowing' ? ['PRP'] : role() === 'loise' || role() === 'sales' ? NUM_PREFIXES : [];
+  var allowed =
+    role() === 'sowing' ? ['PRP'] : ['loise', 'management', 'sales'].indexOf(role()) >= 0 ? NUM_PREFIXES : [];
   (prefixes || NUM_PREFIXES).forEach(function (prefix) {
     if (allowed.indexOf(prefix) < 0) return;
     if (numPool()[prefix] || NUM_BUSY[prefix]) return;

@@ -9,6 +9,14 @@ updated: 2026-12-23
 
 Back to [[Mkulima]]. Newest first. Open items are in [[Mkulima To-do]].
 
+## 2026-12-23: Management and Inventory sign-ins (waiting for approval)
+- Five sign-ins: Loise, **Management**, Sales, **Inventory**, Sowing Team. See [[Mkulima Roles & Access]].
+- **Restore** shows how many sales, customers and bookings there are now and in the backup, downloads a copy of the current data first, and never touches Loise's expenses unless she restores her own backup.
+- **Fixed: Settings → Reset deleted every record for everyone.** It now clears only that device and downloads the data again.
+- Deleting a stock line asks first and is in the audit trail.
+- Database migration `management_inventory_roles`. Tests: `tests/roles.e2e.js`, `tests/roles.sql`.
+- Data: 12 of Martin Njoroge's 13 repeated KES 600 deposits (18 December) were removed.
+
 ## 2026-12-23: Booking balances, sales by day, weekly expenses (waiting to be merged)
 - **Bookings:** Delivered or Picked with a balance asks **what the customer paid** and records it in Income. Anything left stays owed (**Receive balance**, and a **Balance not paid** filter). Stock can't go out twice, and a handover can be undone.
 - **Deleting a booking** asks whether its money should leave Income. Before, the deposit always stayed, which is how Martin Njoroge's repeats were left behind.

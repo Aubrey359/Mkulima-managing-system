@@ -565,7 +565,9 @@ function orderBook() {
       ? ''
       : '<div class="dayNav"><button class="btn gray" id="ob_prev" title="Back" aria-label="Back" onclick="obStep(-1)">‹</button>' +
         (d
-          ? '<input type="date" id="ob_d" value="' + OBF.day + '" onchange="if(sowDateOk(this.value))obMode(\'day\',this.value)">'
+          ? '<input type="date" id="ob_d" value="' +
+            OBF.day +
+            '" onchange="if(sowDateOk(this.value))obMode(\'day\',this.value)">'
           : OBF.mode === 'week'
             ? '<b class="dayNavT">' + sowSpan(OBF.week) + '</b>'
             : '<input type="month" id="ob_m" value="' +
@@ -625,7 +627,7 @@ function obDays() {
     .reverse()
     .map(function (k) {
       return (
-        '<button onclick="obMode(\'day\',\'' +
+        "<button onclick=\"obMode('day','" +
         esc(k) +
         '\')"><b>' +
         sowDayName(k).replace(/ \d{4}$/, '') +
@@ -741,7 +743,7 @@ function renderOBTable() {
         '" onclick="flagFollow(\'' +
         o.id +
         '\')"><svg class="ic"><use href="#i-flag"/></svg></button>' +
-        (isLoise()
+        (isBoss()
           ? ' <button class="btn gray sm" title="Edit seller or payment method" onclick="orderEdit(\'' +
             o.id +
             '\')"><svg class="ic"><use href="#i-pencil"/></svg></button> <button class="btn red sm" title="Delete receipt" onclick="delOrder(\'' +
@@ -836,7 +838,7 @@ function viewOrder(id) {
     "','Receipt')\">" +
     t('receipt') +
     '</button>' +
-    (isLoise()
+    (isBoss()
       ? '<button class="btn gray sm" onclick="orderEdit(\'' +
         o.id +
         '\')"><svg class="ic"><use href="#i-pencil"/></svg> ' +
@@ -1044,7 +1046,7 @@ function orderSaleIncome(o) {
   })[0];
 }
 function orderEdit(id) {
-  if (!isLoise()) return;
+  if (!isBoss()) return;
   var o = DB.orders.find(function (x) {
     return x.id === id;
   });
@@ -1089,7 +1091,7 @@ function orderEdit(id) {
   );
 }
 function orderEditSave(id) {
-  if (!isLoise()) return;
+  if (!isBoss()) return;
   var o = DB.orders.find(function (x) {
     return x.id === id;
   });
@@ -1132,7 +1134,7 @@ function orderEditSave(id) {
   else go(CUR);
 }
 function delOrder(id) {
-  if (!isLoise()) return;
+  if (!isBoss()) return;
   var o = DB.orders.find(function (x) {
     return x.id === id;
   });
@@ -1168,7 +1170,7 @@ function delOrder(id) {
   );
 }
 function delOrderDo(id) {
-  if (!isLoise()) return;
+  if (!isBoss()) return;
   var o = DB.orders.find(function (x) {
     return x.id === id;
   });

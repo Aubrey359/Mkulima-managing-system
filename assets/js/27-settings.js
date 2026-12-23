@@ -113,12 +113,18 @@ function rSet() {
     (isLoise()
       ? '<div class="card"><h3><svg class="ic"><use href="#i-key"/></svg> ' +
         t('password') +
-        '</h3><div class="frow"><div><label>Role</label><select id="cp_r"><option value="loise">Loise</option><option value="sales">Sales</option><option value="sowing">Sowing Team</option></select></div><div><label>' +
+        '</h3><div class="frow"><div><label>Role</label><select id="cp_r">' +
+        Object.keys(ROLES)
+          .map(function (r) {
+            return '<option value="' + r + '">' + esc(ROLES[r].label) + '</option>';
+          })
+          .join('') +
+        '</select></div><div><label>' +
         t('password') +
         '</label><input id="cp_p" type="password" autocomplete="new-password"></div><div><label>Repeat password</label><input id="cp_p2" type="password" autocomplete="new-password"></div></div>' +
-        '<button class="btn" onclick="changePwFromSettings()"><svg class="ic"><use href="#i-save"/></svg></button></div>' +
-        mpesaSettingsCard()
+        '<button class="btn" onclick="changePwFromSettings()"><svg class="ic"><use href="#i-save"/></svg></button></div>'
       : '') +
+    (isBoss() ? mpesaSettingsCard() : '') +
     '<div class="card"><h3><svg class="ic"><use href="#i-palette"/></svg> ' +
     t('theme') +
     ' / Appearance</h3><div>' +
@@ -133,18 +139,18 @@ function rSet() {
     '</div>' +
     '<h4 style="margin-top:12px;font-size:13px"><svg class="ic"><use href="#i-compass"/></svg> Menu Position</h4><select id="navpos_sel" onchange="setNavPos(this.value)"><option value="left">Left (default)</option><option value="top">Top</option><option value="right">Right</option></select> ' +
     '<button class="btn gray sm" onclick="toggleSidebarHide()"><svg class="ic"><use href="#i-eye-off"/></svg> Hide/Show Menu</button></div>' +
-    '<div class="card"><h3><svg class="ic"><use href="#i-save"/></svg> Backup / Restore</h3><p style="font-size:13px;color:var(--muted);margin-bottom:10px">Auto-saves every change + rolling cloud copy (10 daily snapshots kept on this device). Download monthly too.</p>' +
+    '<div class="card"><h3><svg class="ic"><use href="#i-save"/></svg> Backup / Restore</h3><p style="font-size:13px;color:var(--muted);margin-bottom:10px">Every change is saved here and on the server. Download a backup every week and keep it somewhere safe. Restore replaces the shared data on every device.</p>' +
     '<div class="rowflex"><button class="btn blue" onclick="backup()"><svg class="ic"><use href="#i-download"/></svg> Backup (Excel + JSON)</button>' +
     '<label class="btn gray" style="cursor:pointer"><svg class="ic"><use href="#i-upload"/></svg> Restore<input type="file" accept=".json,.xlsx,.xls,.csv" style="display:none" onchange="restore(this)"></label></div>' +
-    (isLoise()
+    (isBoss()
       ? '<div class="mt"><button class="btn" onclick="fullResync()"><svg class="ic"><use href="#i-download"/></svg> Re-sync all data from server</button><p style="font-size:12px;color:var(--muted);margin-top:6px">Pulls every record from the server, in case some are missing on this device.</p></div>'
       : '') +
     '</div>' +
-    (isLoise() ? idleCard() : '') +
+    (isBoss() ? idleCard() : '') +
     '<div class="card"><h3>Tools</h3><div class="rowflex"><button class="btn gray" onclick="loadDemo()">Demo Data</button>' +
     '<button class="btn" onclick="startTut()"><svg class="ic"><use href="#i-play"/></svg> Tutorial</button>' +
     '<button class="btn gray" onclick="showDupModal()"><svg class="ic"><use href="#i-copy"/></svg> Duplicate Detector</button>' +
-    '<button class="btn red" onclick="if(confirm(\'ERASE ALL DATA?\')){localStorage.removeItem(DB_KEY);localStorage.removeItem(DB_KEY+\'_bak\');location.reload()}"><svg class="ic"><use href="#i-trash"/></svg> Reset</button></div></div>' +
+    '<button class="btn red" onclick="deviceReset()"><svg class="ic"><use href="#i-trash"/></svg> Reset this device</button></div></div>' +
     '<div class="card"><h3>' +
     t('import') +
     '</h3><div class="rowflex"><select id="imp_target"><option value="cust">' +
@@ -160,7 +166,7 @@ function rSet() {
     '" style="width:160px">' +
     '<button class="btn sm" onclick="DB.meta.targets=DB.meta.targets||{};DB.meta.targets.monthly=num(tgt_amt.value);saveDB();alert(\'Target set\')"><svg class="ic"><use href="#i-save"/></svg> Save Target</button></div>' +
     '<p style="font-size:12px;color:var(--muted);margin-top:6px">Shows a progress bar on the Dashboard for the current month.</p></div>' +
-    (isLoise()
+    (isBoss()
       ? '<div class="card"><h3><svg class="ic"><use href="#i-bell"/></svg> Reminders</h3><div class="rowflex"><label>Remind me this many days ahead</label><input type="number" min="0" max="30" id="rem_days" value="' +
         remDays() +
         '" style="width:90px"><button class="btn sm" onclick="DB.meta.remDays=Math.max(0,Math.min(30,num(rem_days.value)));saveDB();updateBell();msgBox(\'Saved\',\'Reminders now show pick-ups, deliveries and nearly-ready seedlings up to \'+remDays()+\' days ahead.\')"><svg class="ic"><use href="#i-save"/></svg> Save</button></div><p style="font-size:12px;color:var(--muted);margin-top:6px">Covers pick-ups, deliveries to dispatch, seedlings and propagation jobs close to ready.</p></div>'
@@ -178,7 +184,7 @@ function rSet() {
     '<p style="font-size:12px;color:var(--muted);margin-top:6px">Sounds are generated by the app, so there are no files to download and they work offline.</p></div>' +
     '<div class="card"><h3><svg class="ic"><use href="#i-install"/></svg> Install App</h3><p style="font-size:13px;color:var(--muted);margin-bottom:8px">Install this system on your phone or computer like a normal app, with an icon on your home screen.</p>' +
     '<button class="btn" id="pwaInstallBtn" onclick="pwaInstall()"><svg class="ic"><use href="#i-download"/></svg> Install App</button><p style="font-size:11px;color:var(--muted);margin-top:6px" id="pwaNote">If the button does not do anything, use your browser menu → "Add to Home Screen" / "Install App" instead — full installability depends on how this file is hosted.</p></div>' +
-    (isLoise()
+    (isBoss()
       ? '<div class="card" style="grid-column:1/-1"><h3><svg class="ic"><use href="#i-shield"/></svg> Audit Trail</h3><div class="toolbar"><input id="au_q" placeholder="Search user / action" oninput="rAuditList()"><button class="btn sm" onclick="printAudit()"><svg class="ic"><use href="#i-printer"/></svg> ' +
         t('print') +
         '</button></div><div id="au_tbl" style="max-height:320px;overflow:auto"></div></div>'
@@ -188,7 +194,7 @@ function rSet() {
   setTheme(cur);
   var ns = document.getElementById('navpos_sel');
   if (ns) ns.value = document.body.getAttribute('data-navpos') || 'left';
-  if (isLoise()) {
+  if (isBoss()) {
     rAuditList();
     mpsLoad();
   }
@@ -248,6 +254,49 @@ function printAudit() {
     });
   printHTML('<h2>Audit Trail — ' + today() + '</h2>' + tbl(['When', 'User', 'Role', 'Action'], rows));
 }
+// Clear this device's copy and download everything again. It never touches the shared data:
+// the copy and the record of what the server has are cleared together, so nothing looks deleted.
+function deviceReset() {
+  if (!SB || !session || navigator.onLine === false) {
+    alert('Connect to the internet first: the data has to be downloaded again after a reset.');
+    return;
+  }
+  if (
+    !confirm(
+      'Reset this device?\n\nIts copy of the data is cleared and downloaded again from the server. Nothing is deleted for anyone else.'
+    )
+  )
+    return;
+  syncPush()
+    .catch(function () {})
+    .then(function () {
+      var n = syncPendingKeys().length;
+      if (n) {
+        alert(
+          n +
+            (n === 1 ? ' change has' : ' changes have') +
+            ' not been uploaded yet, so nothing was cleared. Wait for "Synced" and try again.'
+        );
+        return;
+      }
+      syncStop();
+      syncWipeLocal();
+      location.reload();
+    });
+}
+// The full backup file. It says who made it, because only Loise's contains the expenses.
+function backupJSON() {
+  return JSON.stringify(Object.assign({}, DB, { _backup: { by: role(), at: new Date().toISOString() } }));
+}
+// Put a full backup in place of the shared data. Expenses are only ever replaced by Loise, and
+// only from a backup that has them.
+function restoreData(d) {
+  var by = (d._backup || {}).by;
+  delete d._backup;
+  if (!isLoise() || (by && by !== 'loise') || !(d.exp || []).length) d.exp = DB.exp;
+  DB = d;
+  return saveDB();
+}
 function backup() {
   lsSave('mk_lastbackup', String(Date.now()));
   logAudit('Backup downloaded');
@@ -278,7 +327,7 @@ function backup() {
   }
   XLSX.writeFile(wb, 'Mkulima_Backup_' + today() + '.xlsx');
   var a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(DB)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([backupJSON()], { type: 'application/json' }));
   a.download = 'Mkulima_Full_' + today() + '.json';
   a.click();
   if (CUR === 'dash') rDash();
@@ -293,12 +342,36 @@ function restore(inp) {
       try {
         var d = JSON.parse(e.target.result);
         if (!d.meta) throw 0;
-        if (!confirm('Restoring replaces the shared data on EVERY device with this backup. Continue?')) {
+        var cnt = function (x) {
+          return (
+            (x.orders || []).length +
+            ' sales, ' +
+            (x.cust || []).length +
+            ' customers, ' +
+            (x.bookings || []).length +
+            ' bookings'
+          );
+        };
+        if (
+          !confirm(
+            'Restoring replaces the shared data on EVERY device with this backup.\n\nNow: ' +
+              cnt(DB) +
+              '\nBackup: ' +
+              cnt(d) +
+              '\n\nAnything recorded after the backup was made will be removed. A copy of the current data is downloaded first. Continue?'
+          )
+        ) {
           inp.value = '';
           return;
         }
-        DB = d;
-        if (!saveDB()) {
+        var safe = document.createElement('a');
+        safe.href = URL.createObjectURL(new Blob([backupJSON()], { type: 'application/json' }));
+        safe.download = 'Mkulima_Before_Restore_' + today() + '.json';
+        safe.click();
+        logAudit('Restored a backup: ' + cnt(d) + ' (before: ' + cnt(DB) + ')');
+        var note = DB.audit[DB.audit.length - 1];
+        d.audit = (d.audit || []).concat([note]);
+        if (!restoreData(d)) {
           alert(
             'This browser has no room for the backup, so nothing was restored. Try another browser or computer.'
           );

@@ -1,5 +1,68 @@
 /* ================= BOOKINGS ================= */
+// Inventory sees what has to be ready and when, without prices or payments, and changes nothing
+function rBookView() {
+  document.getElementById('content').innerHTML =
+    '<div class="card"><h3><svg class="ic"><use href="#i-calendar"/></svg> ' +
+    sowL('Bookings to prepare', 'Oda za kuandaa') +
+    '</h3><input type="search" id="bk_q" placeholder="' +
+    t('search') +
+    ' — ' +
+    t('customer') +
+    ', variety" oninput="applyBookFilters()"><div id="book_tbl" class="mt"></div></div>';
+  if (GS.bq) {
+    document.getElementById('bk_q').value = GS.bq;
+    GS.bq = '';
+  }
+  rBookList();
+}
+function rBookViewList() {
+  var q = (document.getElementById('bk_q').value || '').toLowerCase();
+  var list = DB.bookings
+    .filter(function (b) {
+      return b.status !== 'Picked' && (!q || (b.cname + ' ' + b.variety).toLowerCase().indexOf(q) >= 0);
+    })
+    .sort(function (a, b) {
+      return String(a.ready || '9').localeCompare(String(b.ready || '9'));
+    });
+  document.getElementById('book_tbl').innerHTML = list.length
+    ? '<div class="bkList">' +
+      list
+        .map(function (b) {
+          return (
+            '<div class="bkCard"><div class="bkHead"><b class="bkCust">' +
+            esc(b.cname || '—') +
+            '</b>' +
+            bookBadge(b) +
+            '</div><div class="bkItems">' +
+            bookItems(b)
+              .map(function (x) {
+                return (
+                  '<div class="bkItem"><span class="bkName">' +
+                  esc(x.name || '—') +
+                  '</span><b class="bkAmt">' +
+                  num(x.qty).toLocaleString('en-KE') +
+                  '</b></div>'
+                );
+              })
+              .join('') +
+            '</div><div class="bkMeta"><span><svg class="ic"><use href="#i-clock"/></svg> ' +
+            (b.ready
+              ? sowDayName(b.ready) + ' · ' + (sowDateOk(b.ready) ? sowAgo(b.ready) : '')
+              : 'No date') +
+            '</span><span>' +
+            (b.type === 'Delivery' ? 'Delivery' + (b.addr ? ' — ' + esc(b.addr) : '') : 'Pick-up') +
+            '</span></div></div>'
+          );
+        })
+        .join('') +
+      '</div>'
+    : '<p class="muted">' + t('nothing') + '</p>';
+}
 function rBook() {
+  if (role() === 'inventory') {
+    rBookView();
+    return;
+  }
   var h =
     hint('book') +
     '<div class="card" data-draft="1"><h3>' +
@@ -450,6 +513,10 @@ function applyBookFilters() {
   rBookList();
 }
 function rBookList() {
+  if (role() === 'inventory') {
+    rBookViewList();
+    return;
+  }
   var q = (document.getElementById('bk_q').value || '').toLowerCase(),
     st = document.getElementById('bk_st').value;
   var list = DB.bookings
